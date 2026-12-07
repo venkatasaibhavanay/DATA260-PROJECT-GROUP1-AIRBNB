@@ -111,7 +111,7 @@ def kafka_recommendation(request, api_url, token, poll_interval, timeout, *, web
         with urlopen(Request(url, data=body, headers=headers), timeout=remaining) as response:
             return json.load(response)["data"]
 
-    accepted = exchange(endpoint, request.model_dump_json().encode("utf-8"))
+    accepted = exchange(f"{api_url.rstrip('/')}/api/v1/ai/review-requests", request.model_dump_json().encode("utf-8"))
     task_id = accepted["task_id"]
     if websocket:
         return wait_for_websocket(api_url, token, task_id, deadline)
@@ -163,7 +163,7 @@ def main() -> None:
     cache_enabled = args.configuration != "B"
     if kafka_enabled:
         property_ids = {listing["property_id"] for listing in listings}
-        token = create_access_token("section7-benchmark", "guest", expires_minutes=120)
+        token = create_access_token("section7-benchmark", "admin", expires_minutes=120)
 
         def submit(request):
             task = kafka_recommendation(

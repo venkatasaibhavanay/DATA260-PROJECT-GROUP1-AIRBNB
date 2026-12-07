@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+from datetime import timezone
 from pathlib import Path
 from threading import Event, Thread
 from uuid import UUID
@@ -18,7 +19,10 @@ from app.schemas.recommendations import (
     GuestRequirements,
     RecommendationDecision,
     RecommendationRequest,
+    ReviewMode,
+    reflection_passed,
 )
+from app.services.live_candidates import live_candidates
 from app.services.recommendation_cache import (
     read_cached_proposal,
     recommendation_cache_key,
@@ -66,7 +70,7 @@ PLAN = [
 CACHE_LOGIC_VERSION = "debate-v1"
 CACHE_HIT_PLAN = [
     ("Reuse the cached recommendation", "matching candidate snapshot",
-     "proposal pending human review", "ai-service"),
+     "reflected proposal", "ai-service"),
 ]
 
 
@@ -87,8 +91,6 @@ def candidate_pool(requirements):
     path = os.environ.get("AI_CANDIDATE_POOL_FILE")
     if not path:
         if os.environ.get("AI_CANDIDATE_SOURCE") == "mysql":
-            from app.services.live_candidates import live_candidates
-
             return live_candidates(requirements)
         return fixture(requirements)
     try:
@@ -169,7 +171,16 @@ class RecommendationWorker:
             return
 
         if topic == "ai.results":
-            if incoming.payload.get("status") in INITIAL_STATUSES:
+            if incoming.actor_id != "service:ai-worker" or incoming.source_service != "ai-service":
+                raise PermanentError("Result did not come from the recommendation worker.")
+            state = incoming.payload.get("status")
+            if state == "pending_review" and task.get("review_mode") == ReviewMode.AUTOMATIC.value:
+                if task["status"] == "queued":
+                    self.store.finalize_automatic(task_id, event, task)
+                current = self.store.get_task(task_id)
+                if current and current.get("automatic_result"):
+                    self.publish_automatic_result(task_id, current)
+            elif state in INITIAL_STATUSES:
                 self.store.save_result(task_id, event)
             # Resolved results are for downstream consumers.
             return
@@ -178,6 +189,8 @@ class RecommendationWorker:
             return
 
         if topic == "ai.requests":
+            if incoming.actor_id != task.get("requester_id", incoming.actor_id):
+                raise PermanentError("Request actor does not match the task owner.")
             self.start(incoming, task)
             return
 
@@ -253,11 +266,17 @@ class RecommendationWorker:
             return
 
         task_id = UUID(incoming.entity.entity_id)
+        automatic = task.get("review_mode") == ReviewMode.AUTOMATIC.value
         cached = task.get("cache_selection")
         if cached is None:
-            snapshot = build_candidate_snapshot(requirements, candidate_pool(requirements))
+            candidates = live_candidates(requirements) if automatic else candidate_pool(requirements)
+            snapshot = build_candidate_snapshot(requirements, candidates)
             if settings.ai_recommendation_cache_enabled and not task.get("plan"):
                 cached = read_cached_proposal(get_redis(), cache_key_for_snapshot(snapshot))
+            if automatic and cached is not None and not reflection_passed(cached.get("reflection")):
+                # Entries created by older workers are safe for review, but have no
+                # stored reflection evidence for automatic authorization.
+                cached = None
             if cached is not None:
                 cached = self.store.save_cache_selection(task_id, cached)
 
@@ -340,9 +359,10 @@ class RecommendationWorker:
         }
         self.store.complete_step(task_id, 3, "reflecting")
         proposal = explain_result(snapshot, challenge, votes, opinions)
-        reflection = task.get("reflection") or reflect_on_result(
-            snapshot, proposal, task["debate_messages"]
-        )
+        reflection = task.get("reflection") or {
+            **reflect_on_result(snapshot, proposal, task["debate_messages"]),
+            "property_id": proposal["recommended_property"],
+        }
         self.store.save_reflection(task_id, reflection)
         if reflection["decision"] == "reject":
             proposal.update(status="failed", recommended_property=None,
@@ -360,6 +380,37 @@ class RecommendationWorker:
                 {**proposal, "cache_source_trace_id": incoming.trace_id},
                 ttl_seconds=settings.ai_recommendation_cache_ttl_seconds,
             )
+
+    def publish_automatic_result(self, task_id: UUID, task: dict) -> None:
+        result = task["automatic_result"]
+        if result["published"]:
+            return
+        proposal = task["proposal"]
+        recorded_at = result["recorded_at"]
+        if recorded_at.tzinfo is None:
+            recorded_at = recorded_at.replace(tzinfo=timezone.utc)
+        event = EventEnvelope(
+            event_id=result["event_id"],
+            event_type="ai.results",
+            schema_version=1,
+            trace_id=task["trace_id"],
+            timestamp=recorded_at,
+            source_service="ai-service",
+            actor_id="service:ai-worker",
+            entity={"entity_type": "ai_task", "entity_id": str(task_id)},
+            idempotency_key=f"ai.results:{task_id}:automatic",
+            payload={
+                **proposal["payload"],
+                "status": "approved",
+                "authorized": True,
+                "approved_property": proposal["payload"]["recommended_property"],
+                "recommendation_source": "debate",
+                "authorization_source": "automatic",
+                "proposal_event_id": proposal["event_id"],
+            },
+        )
+        self.producer.publish(event.event_type, event, key=event.trace_id)
+        self.store.mark_automatic_result_published(task_id, result["event_id"])
 
     def resolve(self, incoming: EventEnvelope, task_id: UUID, task: dict) -> None:
         decision = RecommendationDecision.model_validate(incoming.payload)

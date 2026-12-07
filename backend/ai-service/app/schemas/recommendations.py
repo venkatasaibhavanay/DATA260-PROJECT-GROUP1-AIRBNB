@@ -51,6 +51,20 @@ class RecommendationStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class ReviewMode(str, Enum):
+    AUTOMATIC = "automatic"
+    MANUAL = "manual"
+
+
+def reflection_passed(value: object) -> bool:
+    if not isinstance(value, dict) or value.get("decision") != "keep":
+        return False
+    checks = value.get("checks")
+    return isinstance(checks, dict) and all(
+        checks.get(name) is True for name in ("constraints", "evidence", "approval_gate")
+    )
+
+
 class RecommendationAccepted(RecommendationSchema):
     """Response returned after the request is published to Kafka."""
 
