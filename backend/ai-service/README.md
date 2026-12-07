@@ -35,9 +35,10 @@ pool. Approval, revision, and rejection still require an admin decision.
 Guest and admin requests share the existing read endpoint and keep its
 ownership and role checks.
 
-Existing tasks without a review mode keep their original behavior. Leave old
-pending proposals for an authorized reviewer, or let guests submit a new
-request. Existing saved results and decisions need no data migration. For a
+Existing tasks without a review mode keep their original behavior. Guests can
+accept their own earlier pending proposals as-is, or submit a new request for
+automatic authorization. Explicit manual-review requests remain admin-only.
+Existing saved results and decisions need no data migration. For a
 rolling deployment, update the worker and verify it is running the new image
 before sending new guest requests to the updated API. Then release the frontend.
 Both AWS configurations already route the new admin path through the AI

@@ -81,6 +81,9 @@ def task_status(task: dict, *, reviewer: bool) -> dict:
         "authorized": task["authorized"],
         "proposal": proposal,
         "review_mode": task.get("review_mode", ReviewMode.MANUAL.value),
+        "can_self_approve": (
+            not reviewer and "review_mode" not in task and state == RecommendationStatus.PENDING_REVIEW
+        ),
         "authorization_source": "automatic" if task.get("automatic_result") else None,
         "decision": None,
     }
@@ -174,10 +177,18 @@ def review_proposal(
     task_id: UUID,
     body: RecommendationDecision,
     request: Request,
-    reviewer: Reviewer,
+    reviewer: Reader,
     store: Store,
 ):
     task = find_task(store, task_id)
+    if reviewer.role == "guest":
+        if task["requester_id"] != reviewer.actor_id:
+            raise AppError(404, "AI_TASK_NOT_FOUND", "Recommendation task not found.")
+        if "review_mode" in task or body.decision.value != "approved" or body.edited_property_id is not None:
+            raise AppError(
+                403, "AI_GUEST_APPROVAL_ONLY",
+                "Guests can only approve their own earlier proposal as-is.",
+            )
     if task.get("review_mode") == ReviewMode.AUTOMATIC.value:
         raise AppError(409, "AI_PROPOSAL_NOT_PENDING", "This request does not use human review.")
     payload = body.model_dump(mode="json")

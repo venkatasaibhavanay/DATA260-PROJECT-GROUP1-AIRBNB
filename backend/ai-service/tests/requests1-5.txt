@@ -1,0 +1,189 @@
+request1:
+text      : I need a 3-night stay in San Jose for 4 people, under $210 per night, with parking and kitchen, and a rating of at least 4.3.
+check_in  : 2027-01-15
+check_out : 2027-01-18
+
+property_id nightly_price rating capacity Risk reports
+----------- ------------- ------ -------- ------------
+sj-001      180.00        4.9           6            1
+sj-002      192.00        4.9           6            0
+sj-003      170.00        4.3           6            0
+sj-004      147.00        4.9           4            0
+sj-005      208.00        4.7           4            0
+sj-006      151.00        4.5           4            0
+sj-008      172.00        4.7           6            1
+sj-009      206.00        4.8           4            1
+sj-010      187.00        5.0           4            0
+sj-011      166.00        4.6           4            0
+sj-012      148.00        4.3           4            0
+sj-013      198.00        4.9           6            0
+sj-014      179.00        4.5           4            1
+sj-015      149.00        4.9           6            0
+sj-016      158.00        5.0           4            0
+sj-017      179.00        4.9           6            1
+sj-018      195.00        4.5           4            0
+sj-020      177.00        4.9           6            0
+sj-021      156.00        4.3           6            0
+sj-022      175.00        4.6           6            0
+sj-023      159.00        4.5           4            0
+sj-024      153.00        4.8           4            0
+
+sj-001 - cancellation: A guest reported that the host canceled a confirmed stay.
+sj-008 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-009 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-014 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-017 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+
+
+request 2:
+text      : I need a 2-night stay in San Francisco for 1 person, under $245 per night, with wifi and laundry, and a rating of at least 4.4.
+check_in  : 2027-01-18
+check_out : 2027-01-20
+
+property_id nightly_price rating capacity Risk reports
+----------- ------------- ------ -------- ------------
+sf-001      179.00        4.4           4            0
+sf-002      179.00        4.5           6            0
+sf-003      214.00        4.8           6            0
+sf-005      204.00        4.4           4            0
+sf-006      174.00        4.6           4            0
+sf-007      179.00        4.4           4            0
+sf-008      223.00        5.0           4            0
+sf-009      167.00        4.7           4            0
+sf-010      215.00        4.9           4            0
+sf-011      219.00        4.7           6            0
+sf-012      212.00        4.9           6            0
+sf-013      213.00        4.4           6            0
+sf-016      201.00        4.4           6            0
+sf-018      209.00        4.5           4            0
+sf-019      226.00        4.5           4            0
+sf-020      226.00        4.7           6            0
+sf-021      222.00        4.8           4            0
+sf-023      196.00        4.9           4            0
+sf-024      177.00        5.0           4            1
+sf-030      211.00        4.9           4            0
+sf-031      203.00        4.8           5            0
+sf-037      155.00        4.6           4            1
+sf-047      237.00        5.0           2            1
+
+>> }
+sf-024 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+sf-037 - cancellation: A guest reported that the host canceled a confirmed stay.
+sf-047 - cancellation: A guest reported that the host canceled a confirmed stay.
+
+
+
+request 3:
+text      : I need a 2-night stay in Sacramento for 2 people, under $190 per night, with wifi and kitchen.
+check_in  : 2027-01-21
+check_out : 2027-01-23
+
+property_id nightly_price rating capacity Risk reports
+----------- ------------- ------ -------- ------------
+sac-001     124.00        4.8           4            0
+sac-002     147.00        4.3           4            1
+sac-003     155.00        4.6           6            0
+sac-004     161.00        4.3           4            0
+sac-005     147.00        5.0           4            0
+sac-006     136.00        4.3           6            0
+sac-007     115.00        4.4           4            0
+sac-008     161.00        4.8           4            0
+sac-009     168.00        4.3           6            1
+sac-010     163.00        4.9           4            0
+sac-011     136.00        4.9           4            0
+sac-012     131.00        4.6           4            0
+sac-013     171.00        4.3           4            1
+sac-014     127.00        5.0           4            0
+sac-015     126.00        4.9           4            1
+sac-016     147.00        4.5           6            0
+sac-017     165.00        4.4           4            0
+sac-018     154.00        5.0           4            0
+sac-019     129.00        4.3           6            0
+sac-020     163.00        4.3           4            0
+sac-021     158.00        4.6           4            0
+sac-022     153.00        4.5           4            0
+sac-023     122.00        4.9           6            1
+sac-024     135.00        4.6           6            0
+sac-033     165.00        4.4           2            1
+sac-045     113.00        4.4           5            1
+sac-050     151.00        4.0           3            0
+
+sac-002 - cleanliness: A guest reported a cleanliness issue at check-in.
+sac-009 - unresponsive_host: A guest reported that the host did not answer a check-in question.
+sac-013 - cancellation: A guest reported that the host canceled a confirmed stay.
+sac-015 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+sac-023 - cleanliness: A guest reported a cleanliness issue at check-in.
+sac-033 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+sac-045 - cancellation: A guest reported that the host canceled a confirmed stay.
+
+
+
+request 4:
+text      : I need a 3-night stay in Monterey for 2 people, under $230 per night, with pool and parking, and a rating of at least 4.3.
+check_in  : 2027-01-24
+check_out : 2027-01-27
+
+property_id nightly_price rating capacity Risk reports
+----------- ------------- ------ -------- ------------
+mon-003     186.00        4.3           6            0
+mon-004     200.00        5.0           6            0
+mon-006     156.00        4.4           4            0
+mon-008     212.00        4.3           4            0
+mon-013     218.00        4.5           6            0
+mon-014     185.00        4.9           4            1
+mon-015     173.00        5.0           4            1
+mon-016     207.00        4.8           4            0
+mon-017     192.00        4.6           4            0
+mon-018     206.00        4.5           6            0
+mon-019     164.00        4.4           4            0
+mon-020     189.00        4.8           4            1
+mon-021     199.00        4.6           6            1
+mon-022     182.00        4.9           6            0
+mon-023     197.00        4.3           6            0
+mon-024     181.00        4.6           4            1
+mon-025     139.00        4.9           5            0
+mon-033     180.00        4.5           2            0
+mon-036     218.00        4.8           3            1
+mon-040     208.00        4.5           4            0
+
+mon-014 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+mon-015 - unresponsive_host: A guest reported that the host did not answer a check-in question.
+mon-020 - cancellation: A guest reported that the host canceled a confirmed stay.
+mon-021 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+mon-024 - cleanliness: A guest reported a cleanliness issue at check-in.
+mon-036 - missing_amenity: A guest reported that an advertised amenity was unavailable.
+
+
+request 5:
+text      : I need a 2-night stay in San Jose for 1 person, under $225 per night, with wifi and laundry, and a rating of at least 4.4.
+check_in  : 2027-01-28
+check_out : 2027-01-30
+
+property_id nightly_price rating capacity Risk reports
+----------- ------------- ------ -------- ------------
+sj-001      180.00        4.9           6            1
+sj-002      192.00        4.9           6            0
+sj-004      147.00        4.9           4            0
+sj-005      208.00        4.7           4            0
+sj-006      151.00        4.5           4            0
+sj-007      210.00        4.7           4            0
+sj-008      172.00        4.7           6            1
+sj-009      206.00        4.8           4            1
+sj-010      187.00        5.0           4            0
+sj-011      166.00        4.6           4            0
+sj-014      179.00        4.5           4            1
+sj-015      149.00        4.9           6            0
+sj-016      158.00        5.0           4            0
+sj-019      210.00        5.0           4            0
+sj-020      177.00        4.9           6            0
+sj-024      153.00        4.8           4            0
+sj-026      178.00        4.9           4            0
+sj-031      219.00        4.9           4            1
+sj-046      155.00        5.0           2            0
+sj-050      167.00        4.5           2            0
+
+sj-001 - cancellation: A guest reported that the host canceled a confirmed stay.
+sj-008 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-009 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-014 - cleanliness: A guest reported a cleanliness issue at check-in.
+sj-031 - cleanliness: A guest reported a cleanliness issue at check-in.

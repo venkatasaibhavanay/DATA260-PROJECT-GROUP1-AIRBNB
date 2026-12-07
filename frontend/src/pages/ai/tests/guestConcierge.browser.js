@@ -87,3 +87,23 @@ test('failed recommendations allow retry and never load an unauthorized listing'
   await expect(page.locator('.stay-ai-result')).toHaveCount(0)
   expect(lookups).toBe(0)
 })
+
+test('an earlier pending request retains guest approval and only links after authorization', async ({ page }) => {
+  let accepted = false
+  await page.route(`${path}/${taskId}`, route => reply(route, {
+    task_id: taskId, status: accepted ? 'approved' : 'pending_review', authorized: accepted,
+    can_self_approve: !accepted, proposal: { event_id: taskId, payload: { recommended_property: '101' } },
+  }))
+  await page.route(`${path}/${taskId}/decision`, route => {
+    expect(route.request().postDataJSON().decision).toBe('approved')
+    accepted = true
+    return reply(route, {}, 202)
+  })
+  await page.route('**/api/v1/properties/get', route => reply(route, property))
+  await start(page)
+  await page.goto('/ai?request=' + taskId)
+  await expect(page.getByText('Proposed listing · Awaiting approval')).toBeVisible()
+  await expect(page.getByRole('link', { name: /Sunny garden apartment/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Approve this recommendation' }).click()
+  await expect(page.getByRole('link', { name: /Sunny garden apartment/ })).toHaveAttribute('href', '/properties/101')
+})

@@ -239,3 +239,20 @@ def test_reflection_cannot_authorize_a_different_ranked_listing(flow):
     result = status(client, task_id)
     assert result["status"] == "failed" and not result["authorized"]
     assert result["proposal"] is None and not queue.events
+
+
+def test_legacy_guest_may_accept_only_own_proposal_as_is(flow):
+    client, store, queue, worker = flow
+    task_id = submit(client)
+    store.tasks.update_one({"_id": task_id}, {"$unset": {"review_mode": ""}})
+    drain(worker, queue)
+    result = status(client, task_id)
+    assert result["status"] == "pending_review" and result["can_self_approve"]
+    endpoint = f"{PATH}/requests/{task_id}/decision"
+    body = {"proposal_event_id": result["proposal"]["event_id"], "decision": "approved", "reason": "Accepted"}
+    assert client.post(endpoint, json=body, headers=headers("1002")).status_code == 404
+    assert client.post(endpoint, json={**body, "decision": "rejected"}, headers=headers()).status_code == 403
+    assert client.post(endpoint, json={**body, "edited_property_id": "101"}, headers=headers()).status_code == 403
+    assert client.post(endpoint, json=body, headers=headers()).status_code == 202
+    drain(worker, queue)
+    assert status(client, task_id)["authorized"] is True

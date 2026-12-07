@@ -1,0 +1,64 @@
+20b9c068-d472-4753-8eb8-d97044513fa5  Approved as-is
+a924095b-9af1-4110-99c0-67d5fe0757d7  Approved as-is
+96821a47-0779-487b-a8e6-bd93c48dafd0  Rejected
+a083eaeb-2db8-41ad-bba9-1ff5d8da4e51  Approved as-is
+af53ec26-3800-4aba-ade8-dac070a6e3d5  Approved as-is
+43c2b4d0-c2e0-41cf-bfe3-ce33782df231  Rejected
+6123c152-29f9-4213-9e89-329d352fa0dd  Approved as-is
+507e4c6e-237a-4d77-95ba-5a3b9dc0effe  Rejected
+a83ce88b-db90-4540-aa86-ab1843dd2920  Approved as-is
+640cde58-62f9-4985-a6b5-5f02dac3a526  Approved as-is
+ea788540-b952-4d1b-b506-3c9417456d3c  Rejected
+0f0e8b3b-fc95-42e5-a599-701a46946b08  Rejected
+bafa0169-4c4c-4568-aeec-7865222f5e7a  Approved as-is
+cb3525d6-5d41-4335-b7cc-6b9233c2657e  Approved as-is
+28207812-63d0-404f-a7c1-2bc893083876  Rejected
+e04a9880-33c9-497e-970e-1930b41e8fd5  Approved as-is
+4c9c696e-fcf9-4c8c-8f7d-a93707c17bf8  Approved as-is
+6fffc0c5-5444-49d3-a8bd-f71daf6be17b  Approved as-is
+a4d1854a-289b-4df0-956b-88cfc4937202  Approved as-is
+ae6d96e3-d571-4025-b3f2-9ec40fd474bd  Rejected
+2b8c57f3-61c7-4d7f-8c28-33793fb63462  Approved as-is
+bc47988b-008b-4b78-bbaf-e350a6d646c9  Approved as-is
+83c11776-94c2-4364-b51b-d4f1ef0bf967  Rejected
+c0342b7a-4b22-4f5d-a67a-2d01929256a2  Approved as-is
+9efb8f6b-5c39-42bf-abea-3e9ee53fbc67  Rejected
+7fd35e6d-c135-4342-8e0a-b6603cd1a536  Approved as-is
+143ce4b5-03b4-4849-bc70-564c9c0437b7  Approved as-is
+cac35e9d-48bd-46bb-ba11-9801d05b38e8  Approved as-is
+89b289c6-063b-4496-9790-2eeb557c1c16  Approved as-is
+13e25af2-10e8-42bf-a080-ba87b93cfe86  Approved as-is
+
+Verified reviews: 30
+Approved as-is: 21/30 (70.0%)
+Edited: 0/30 (0.0%)
+Rejected: 9/30 (30.0%)
+
+Rejected reviews found: 9 of 9 expected
+
+Review #3 | Task 96821a47-0779-487b-a8e6-bd93c48dafd0
+Recommendation meets guest's rating preferrences, but no additional detail
+
+Review #6 | Task 43c2b4d0-c2e0-41cf-bfe3-ce33782df231
+Recommendation meets guest's price preference at less than $195 but only slightly above 4.5 at 4.6
+
+Review #8 | Task 507e4c6e-237a-4d77-95ba-5a3b9dc0effe
+Recommendation meets guest's price preference, but there is no description of parking and two cancellation concerns
+
+Review #11 | Task ea788540-b952-4d1b-b506-3c9417456d3c
+Recommendation meets guest's price preference way under $255 at $209. No additional details on parking or kitchen
+
+Review #12 | Task 0f0e8b3b-fc95-42e5-a599-701a46946b08
+Recommendation meets guest's price preference below $198 and rating at exactly 4.6 but no further detail and cancellation concerns
+
+Review #15 | Task 28207812-63d0-404f-a7c1-2bc893083876
+Recommendation meets guest's price and rating preferences, but there are no additional details and cancellation concerns in the past
+
+Review #20 | Task ae6d96e3-d571-4025-b3f2-9ec40fd474bd
+Recommendation meets guest's price and rating preference but lacks strong reviews and details on amenity expectations
+
+Review #23 | Task 83c11776-94c2-4364-b51b-d4f1ef0bf967
+Recommendation meets guest's price and rating preferences but did not specify review requirements. Amenity requirements not met
+
+Review #25 | Task 9efb8f6b-5c39-42bf-abea-3e9ee53fbc67
+Recommendation meets guest's price preference, but did not list rating preference. Does not meet all amenity preferences
