@@ -1,8 +1,7 @@
 # for backend/ai-service/app/models/recommendation_store.py
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
-from datetime import timedelta
 
 from pymongo.collection import Collection
 
@@ -12,6 +11,8 @@ from app.schemas.recommendations import (
     RecommendationRequest,
     RecommendationStatus,
     ReviewDecision,
+    ReviewMode,
+    reflection_passed,
 )
 
 
@@ -32,6 +33,8 @@ class RecommendationStore:
         trace_id: str,
         requester_id: str,
         request: RecommendationRequest,
+        *,
+        review_mode: ReviewMode,
     ) -> None:
         """Create the task once. A retry keeps the original task and request."""
         now = utc_now()
@@ -41,6 +44,7 @@ class RecommendationStore:
                 "$setOnInsert": {
                     "trace_id": trace_id,
                     "requester_id": requester_id,
+                    "review_mode": review_mode.value,
                     "request": request.model_dump(mode="json"),
                     "status": RecommendationStatus.QUEUED.value,
                     "authorized": False,
@@ -187,6 +191,8 @@ class RecommendationStore:
                 "_id": str(task_id),
                 "trace_id": envelope["trace_id"],
                 "status": RecommendationStatus.QUEUED.value,
+                **({"review_mode": {"$ne": ReviewMode.AUTOMATIC.value}}
+                   if status == RecommendationStatus.PENDING_REVIEW else {}),
             },
             {
                 "$set": {
@@ -204,6 +210,60 @@ class RecommendationStore:
         )
         return result.modified_count == 1
 
+    def finalize_automatic(self, task_id: UUID, envelope: dict, task: dict) -> None:
+        """Atomically authorize one reflected proposal for a new guest task."""
+        payload = envelope["payload"]
+        selected = payload.get("recommended_property")
+        ranked = payload.get("ranked_property_ids")
+        reflection = payload.get("reflection")
+        cached = task.get("cache_selection")
+        if payload.get("cache_status") == "hit":
+            evidence_matches = cached is not None and {
+                **cached, "cache_status": "hit",
+            } == payload
+        else:
+            evidence_matches = (
+                not cached and task.get("reflection") is not None
+                and task["reflection"] == reflection
+            )
+        valid = (
+            isinstance(selected, str) and selected.isascii() and selected.isdecimal()
+            and len(selected) <= 10 and not selected.startswith("0")
+            and isinstance(ranked, list) and selected in ranked
+            and payload.get("authorized") is False
+            and evidence_matches and reflection_passed(reflection)
+            and reflection.get("property_id") == selected
+        )
+        now = utc_now()
+        state = RecommendationStatus.APPROVED if valid else RecommendationStatus.FAILED
+        fields = {
+            "phase": state.value, "status": state.value, "authorized": valid,
+            "updated_at": now,
+        }
+        if valid:
+            fields.update(
+                proposal={"event_id": envelope["event_id"], "payload": payload},
+                automatic_result={"event_id": str(uuid4()), "recorded_at": now, "published": False},
+            )
+        query = {
+            "_id": str(task_id), "trace_id": envelope["trace_id"],
+            "status": RecommendationStatus.QUEUED.value,
+            "review_mode": ReviewMode.AUTOMATIC.value,
+            "deadline_at": {"$gt": now},
+        }
+        if valid:
+            evidence_key = "cache_selection" if cached is not None else "reflection"
+            query[evidence_key] = task[evidence_key]
+        self.tasks.update_one(
+            query, {"$set": fields, "$push": {"transitions": {"phase": state.value, "at": now}}},
+        )
+
+    def mark_automatic_result_published(self, task_id: UUID, event_id: str) -> None:
+        self.tasks.update_one(
+            {"_id": str(task_id), "automatic_result.event_id": event_id},
+            {"$set": {"automatic_result.published": True}},
+        )
+
     def record_decision(
         self,
         task_id: UUID,
@@ -217,6 +277,7 @@ class RecommendationStore:
             {
                 "_id": str(task_id),
                 "status": RecommendationStatus.PENDING_REVIEW.value,
+                "review_mode": {"$ne": ReviewMode.AUTOMATIC.value},
                 "proposal.event_id": str(decision.proposal_event_id),
                 "decision": None,
             },
@@ -249,6 +310,7 @@ class RecommendationStore:
             {
                 "_id": str(task_id),
                 "status": RecommendationStatus.PENDING_REVIEW.value,
+                "review_mode": {"$ne": ReviewMode.AUTOMATIC.value},
                 "decision.event_id": str(decision_event_id),
             },
             {

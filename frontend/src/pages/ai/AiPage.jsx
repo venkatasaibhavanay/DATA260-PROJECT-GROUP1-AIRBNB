@@ -89,7 +89,7 @@ function RecommendationPanel({ role }) {
     setError('')
 
     try {
-      const { data } = await api.ai.post(`${AI_PATH}/requests`, body)
+      const { data } = await api.ai.post(`${AI_PATH}/review-requests`, body)
       openTask(data.task_id)
     } catch (failure) {
       setError(getErrorInfo(failure).message)
@@ -107,7 +107,7 @@ function RecommendationPanel({ role }) {
         ...body,
         proposal_event_id: task.proposal.event_id,
       }, { traceId: task.trace_id })
-      // The WebSocket shows the outcome once the worker applies the decision.
+      // Polling shows the outcome once the worker applies the decision.
     } catch (failure) {
       setError(getErrorInfo(failure).message)
     } finally {
@@ -116,14 +116,14 @@ function RecommendationPanel({ role }) {
   }
 
   const proposal = task?.proposal?.payload
-  const canReview = role === 'admin' && task?.status === 'pending_review' && Boolean(proposal)
+  const canReview = role === 'admin' && task?.review_mode !== 'automatic' && task?.status === 'pending_review' && Boolean(proposal)
 
   return (
     <section className="card sj-journey-panel">
       <h1>Recommendations</h1>
       <ServiceStatus serviceKey="ai" />
 
-      {role === 'guest' && (
+      {role === 'admin' && (
         <form className="form" onSubmit={submitRequest}>
           <FormField label="Stay requirements">
             <textarea name="text" rows={4} style={textareaStyle} required />
@@ -134,7 +134,7 @@ function RecommendationPanel({ role }) {
           </div>
           <div className="actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              Start debate
+              Start review request
             </button>
           </div>
         </form>
