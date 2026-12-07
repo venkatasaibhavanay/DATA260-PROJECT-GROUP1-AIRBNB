@@ -31,7 +31,7 @@ router = APIRouter(tags=["recommendations"])
 
 Guest = Annotated[CurrentUser, Depends(require_role("guest"))]
 Reader = Annotated[CurrentUser, Depends(require_role("guest", "admin"))]
-Reviewer = Annotated[CurrentUser, Depends(require_role("admin"))]
+Reviewer = Annotated[CurrentUser, Depends(require_role("guest", "admin"))]
 def get_store() -> RecommendationStore:
     return RecommendationStore()
 
@@ -157,6 +157,14 @@ def review_proposal(
     store: Store,
 ):
     task = find_task(store, task_id)
+    if reviewer.role == "guest":
+        if task["requester_id"] != reviewer.actor_id:
+            raise AppError(404, "AI_TASK_NOT_FOUND", "Recommendation task not found.")
+        if body.decision.value != "approved" or body.edited_property_id is not None:
+            raise AppError(
+                403, "AI_GUEST_APPROVAL_ONLY",
+                "Guests can only approve their own proposed listing as-is.",
+            )
     payload = body.model_dump(mode="json")
 
     if body.edited_property_id:

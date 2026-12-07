@@ -10,7 +10,7 @@ const PATH = '/api/v1/ai/requests'
 const stopped = new Set(['failed', 'timed_out', 'needs_clarification', 'no_match', 'approved', 'rejected'])
 const labels = {
   queued: 'Looking for stays that fit your preferences…',
-  pending_review: 'A possible match is awaiting review.',
+  pending_review: 'Review your proposed stay.',
   approved: 'Your recommendation is ready.',
   rejected: 'The suggested stay was not approved.',
   no_match: 'No stays matched this search. Try a different budget or location.',
@@ -19,7 +19,7 @@ const labels = {
   failed: 'We couldn’t finish this search. Try again or explore stays directly.',
 }
 
-function ResultCard({ id }) {
+function ResultCard({ id, preview }) {
   const [state, setState] = useState({ loading: true })
   useEffect(() => {
     let active = true
@@ -31,10 +31,18 @@ function ResultCard({ id }) {
   if (state.loading) return <p role="status">Loading listing…</p>
   if (state.error) return <p className="muted">The suggested listing is currently unavailable.</p>
   const property = state.data
-  return <Link className="card tile stay-ai-result" to={'/properties/' + property.property_id}>
+  const content = <>
     {property.photos?.[0] && <img src={mediaUrl(property.photos[0].url)} alt="" />}
-    <div><strong>{listingTitle(property.title)}</strong><p>{property.address.city}, {property.address.state}</p>
-      <p>{displayMoney(property.nightly_price)} per night</p></div>
+    <div>
+      {preview && <p className="muted">Proposed listing · Awaiting approval</p>}
+      <strong>{listingTitle(property.title)}</strong>
+      <p>{property.address.city}, {property.address.state}</p>
+      <p>{displayMoney(property.nightly_price)} per night</p>
+    </div>
+  </>
+  if (preview) return <div className="card tile stay-ai-result">{content}</div>
+  return <Link className="card tile stay-ai-result" to={'/properties/' + property.property_id}>
+    {content}
   </Link>
 }
 
@@ -45,6 +53,8 @@ export default function GuestConcierge() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [windowUsed, setWindowUsed] = useState(null)
+  const [approving, setApproving] = useState(false)
+  const [submittedApprovalFor, setSubmittedApprovalFor] = useState(null)
 
   useEffect(() => {
     if (!taskId) return
@@ -96,9 +106,33 @@ export default function GuestConcierge() {
   }
 
   const proposal = task?.proposal?.payload
-  const suggestedId = task?.status === 'approved' && task.authorized
-    ? task.decision?.edited_property_id || proposal?.recommended_property : null
+  const preview = task?.task_id === taskId && task?.status === 'pending_review'
+  const approved = task?.status === 'approved' && task.authorized === true
+  const suggestedId = approved
+    ? task.decision?.edited_property_id || proposal?.recommended_property
+    : preview ? proposal?.recommended_property : null
   const listing = /^[1-9]\d*$/.test(String(suggestedId)) ? suggestedId : null
+  const approvalSubmitted = submittedApprovalFor === taskId || Boolean(task?.decision)
+  const canApprove = preview && listing && task.proposal?.event_id && !approvalSubmitted
+
+  async function approveRecommendation() {
+    if (!canApprove || approving) return
+    setApproving(true)
+    setError(null)
+    try {
+      await api.ai.post(PATH + '/' + encodeURIComponent(taskId) + '/decision', {
+        proposal_event_id: task.proposal.event_id,
+        decision: 'approved',
+        reason: 'Guest accepted the proposed listing.',
+      })
+      setSubmittedApprovalFor(taskId)
+    } catch (failure) {
+      setError(getErrorInfo(failure))
+    } finally {
+      setApproving(false)
+    }
+  }
+
   return <section className="card sj-journey-panel">
     <h1>Find your perfect stay</h1>
     <p className="muted">Tell us where you’re going, who’s coming, and what matters most.</p>
@@ -112,7 +146,7 @@ export default function GuestConcierge() {
         <FormField label="Check-out (optional)" name="check_out" type="date" min={todayKey()} />
       </div>
       <p className="field-hint">Leave both dates blank to search for a two-night stay starting one week from today.</p>
-      <div className="actions"><button className="btn btn-primary" disabled={busy || task?.status === 'queued'}>
+      <div className="actions"><button className="btn btn-primary" disabled={busy || approving || task?.status === 'queued'}>
         {busy || task?.status === 'queued' ? 'Finding stays…' : 'Find my stay'}
       </button></div>
     </form>
@@ -121,7 +155,16 @@ export default function GuestConcierge() {
       <h2>Recommendations</h2>
       <p role="status">{labels[task?.status] || 'Checking your search…'}</p>
       {windowUsed && <p className="muted">Search dates: {windowUsed.check_in} to {windowUsed.check_out}</p>}
-      {listing && <ResultCard key={listing} id={listing} />}
+      {listing && <ResultCard key={listing} id={listing} preview={preview} />}
+      {canApprove && (
+        <button type="button" className="btn btn-primary"
+          disabled={approving} onClick={approveRecommendation}>
+          {approving ? 'Submitting approval…' : 'Approve this recommendation'}
+        </button>
+      )}
+      {preview && approvalSubmitted && (
+        <p role="status">Approval submitted. Waiting for confirmation…</p>
+      )}
       {proposal?.explanation && (listing || ['no_match', 'needs_clarification'].includes(task.status)) && <p>{proposal.explanation}</p>}
       {suggestedId && !listing && <p className="muted">The result couldn’t be linked to a live listing.</p>}
       {!listing && stopped.has(task?.status) && <Link to="/properties">Explore stays</Link>}
