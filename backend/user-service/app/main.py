@@ -22,6 +22,8 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+# CORS must wrap the request-context middleware, including its error responses.
+register_exception_handlers(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -29,8 +31,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-register_exception_handlers(app)
 
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/v1")

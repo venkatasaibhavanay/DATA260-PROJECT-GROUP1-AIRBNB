@@ -13,6 +13,9 @@ from shared.errors import AppError
 class PropertyRecord(BaseModel):
     property_id: EntityId
     host_id: EntityId = Field(validation_alias=AliasPath("host", "host_id"))
+    host_can_accept_bookings: StrictBool | None = Field(
+        default=None, validation_alias=AliasPath("host", "can_accept_bookings"),
+    )
     title: str
     capacity: Annotated[int, Field(strict=True, ge=1)]
     status: Literal["draft", "active", "inactive", "deleted"]

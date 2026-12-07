@@ -83,9 +83,13 @@ def cache_key_for_snapshot(snapshot: dict) -> str:
 
 
 def candidate_pool(requirements):
-    """Load a fixed property export when configured, or use the demo fixture."""
+    """Select the configured inventory source for the recommendation snapshot."""
     path = os.environ.get("AI_CANDIDATE_POOL_FILE")
     if not path:
+        if os.environ.get("AI_CANDIDATE_SOURCE") == "mysql":
+            from app.services.live_candidates import live_candidates
+
+            return live_candidates(requirements)
         return fixture(requirements)
     try:
         rows = json.loads(Path(path).read_text(encoding="utf-8-sig"))

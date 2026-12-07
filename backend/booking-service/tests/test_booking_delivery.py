@@ -230,10 +230,13 @@ def test_parallel_overlapping_requests_and_duplicate_delivery(delivery, worker_e
 @mysql
 @pytest.mark.parametrize(("mode", "reason"), [
     ("missing", "PROPERTY_NOT_FOUND"), ("capacity", "CAPACITY_EXCEEDED"),
+    ("missing_host", "HOST_CANNOT_ACCEPT_BOOKINGS"), ("unverified_host", "HOST_STATUS_UNAVAILABLE"),
 ])
 def test_worker_rejections_and_no_holds(delivery, worker_events, mode, reason):
     event = worker_events(guest_count=5 if mode == "capacity" else 2)
     delivery.property.missing = mode == "missing"
+    if mode in {"missing_host", "unverified_host"}:
+        delivery.property.host_eligible = False if mode == "missing_host" else None
     worker = BookingWorker(get_session_factory(), WorkerProperty(delivery.property))
     worker(event)
     assert delivery.state({"reservation_id": event.entity.entity_id}) == (Status.REJECTED, 0, 2)

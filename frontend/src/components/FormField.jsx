@@ -1,14 +1,17 @@
+import StaySelect from './StaySelect.jsx'
+
 // Label + input + server-side field error (from getErrorInfo(err).fields).
 const clean = (msg) => String(msg).replace(/^Value error, /, '')
 
 export default function FormField({ label, name, error, hint, children, ...inputProps }) {
+  const Wrapper = children?.type === StaySelect ? 'div' : 'label'
   return (
-    <label className="field">
+    <Wrapper className="field">
       <span className="field-label">{label}</span>
       {children || <input name={name} aria-invalid={Boolean(error)} {...inputProps} />}
       {hint && !error && <span className="field-hint">{hint}</span>}
       {error && <span className="field-error">{clean(error)}</span>}
-    </label>
+    </Wrapper>
   )
 }
 

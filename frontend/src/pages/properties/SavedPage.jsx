@@ -1,3 +1,4 @@
+import { listingTitle } from '../../services/listingTitle.js'
 // Saved homes (API doc 7.3): newest first, deleted listings omitted.
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -32,7 +33,11 @@ function Saved() {
         <h1>Saved homes</h1>
         <ErrorNotice info={error} />
         {data && data.items.length === 0 && (
-          <div className="empty">Nothing saved yet. <Link to="/properties">Find a place</Link> and tap ♡ Save.</div>
+          <div className="stay-empty">
+            <span aria-hidden="true">♡</span><h2>Keep your favorite stays close</h2>
+            <p className="muted">Tap the heart on a listing to save it here for your next trip.</p>
+            <Link className="btn btn-primary" to="/properties">Explore stays</Link>
+          </div>
         )}
         {data && data.items.length > 0 && (
           <table className="prop-table">
@@ -40,7 +45,7 @@ function Saved() {
             <tbody>
               {data.items.map((it) => (
                 <tr key={it.property_id}>
-                  <td><Link to={`/properties/${it.property_id}`}>{it.title}</Link></td>
+                  <td><Link to={`/properties/${it.property_id}`}>{listingTitle(it.title)}</Link></td>
                   <td>{it.city}</td>
                   <td>{money(it.nightly_price)}</td>
                   <td><Rating rating={it.rating} /></td>

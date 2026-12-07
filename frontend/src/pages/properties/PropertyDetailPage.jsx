@@ -5,7 +5,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { availabilitySocketUrl, label, mediaUrl, propertyApi } from '../../services/properties.js'
 import Calendar, { rangeFor } from './Calendar.jsx'
-import { ErrorNotice, PropertiesNav, Rating, RequireAuth, addDays, describeError, money, nightsBetween, overlaps,
+import { parseDate, validateStay } from '../bookings/bookingDomain.js'
+import ListingExperience, { StayBookingPanel } from './ListingExperience.jsx'
+import { ErrorNotice, PropertiesNav, RequireAuth, addDays, describeError, money, nightsBetween, overlaps,
   today } from './common.jsx'
 
 const WINDOW_DAYS = 365
@@ -59,8 +61,10 @@ function Detail() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [sp, setSp] = useSearchParams()
-  const checkIn = sp.get('check_in') || ''
-  const checkOut = sp.get('check_out') || ''
+  const inParam = sp.get('check_in')
+  const outParam = sp.get('check_out')
+  const checkIn = parseDate(inParam) ? inParam : ''
+  const checkOut = checkIn && parseDate(outParam) ? outParam : ''
   const [prop, setProp] = useState(null)
   const [error, setError] = useState(null)
   const [avail, setAvail] = useState({ version: null, ranges: [] })
@@ -68,11 +72,30 @@ function Detail() {
   const [live, setLive] = useState(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [requestedGuests, setGuests] = useState(Number(sp.get('guests') || 1))
+  const [confirmedSelection, setConfirmedSelection] = useState(null)
+  const detailRequest = useRef(0)
+  const validDateRange = !validateStay({ checkIn, checkOut, guests: 1, capacity: 1 })
+  const selection = validDateRange ? `${checkIn}:${checkOut}` : null
 
-  const loadDetail = useCallback(() => propertyApi.get(propertyId, checkIn, checkOut)
-    .then((res) => { setProp(res.data); setError(null) })
-    .catch((e) => setError(describeError(e))), [propertyId, checkIn, checkOut])
-  useEffect(() => { loadDetail() }, [loadDetail])
+  const loadDetail = useCallback(() => {
+    const request = ++detailRequest.current
+    setConfirmedSelection(null)
+    return propertyApi.get(propertyId, validDateRange ? checkIn : '', validDateRange ? checkOut : '')
+      .then(({ data }) => {
+        if (request !== detailRequest.current) return
+        setProp(data)
+        setError(null)
+        setConfirmedSelection(selection)
+      })
+      .catch((e) => {
+        if (request === detailRequest.current) setError(describeError(e))
+      })
+  }, [propertyId, checkIn, checkOut, validDateRange, selection])
+  useEffect(() => {
+    loadDetail()
+    return () => { detailRequest.current++ }
+  }, [loadDetail])
 
   const loadAvailability = useCallback(() => {
     const start = today()
@@ -113,9 +136,14 @@ function Detail() {
 
   const datesChosen = Boolean(checkIn && checkOut)
   const conflictNow = datesChosen && avail.ranges.some((r) => overlaps(checkIn, checkOut, r.start_date, r.end_date))
-  const unavailable = datesChosen && (conflictNow || prop?.available_for_dates === false)
+  const currentQuote = selection !== null && selection === confirmedSelection
+  const unavailable = conflictNow || (currentQuote && prop?.available_for_dates === false)
   const isGuest = user?.role === 'guest'
   const isOwner = user?.role === 'host' && prop?.host?.host_id === Number(user.id)
+  const guests = Number.isInteger(requestedGuests) && requestedGuests >= 1 && requestedGuests <= prop?.capacity
+    ? requestedGuests : 1
+  const hostReady = prop?.host?.can_accept_bookings === true
+  const canRequest = isGuest && hostReady && prop?.status === 'active' && currentQuote && prop.available_for_dates === true && !unavailable
 
   async function toggleSave() {
     setSaving(true)
@@ -140,113 +168,56 @@ function Detail() {
   }
   if (!prop) return <><PropertiesNav /><p className="muted">Loading property…</p></>
 
-  const photos = prop.photos.map((p) => mediaUrl(p.url))
-  const a = prop.address
+  const photos = prop.photos.map((photo) => mediaUrl(photo.url))
+  const checkout = () => {
+    if (!canRequest) return
+    const query = new URLSearchParams({ property_id: String(propertyId), check_in: checkIn, check_out: checkOut, guests: String(guests) })
+    navigate(`/bookings?${query}`)
+  }
+  let message = ''
+  if (!isGuest) message = 'Sign in as a guest to request a booking.'
+  else if (prop.status !== 'active') message = 'This listing is not accepting reservations.'
+  else if (!hostReady) message = prop.host?.can_accept_bookings === false
+    ? 'This listing does not have a registered host who can accept reservations.'
+    : 'We couldn’t verify this host. Please try again later.'
+  else if (!datesChosen) message = 'Choose dates to check availability.'
+  else if (!validDateRange) message = validateStay({ checkIn, checkOut, guests, capacity: prop.capacity })
+  else if (unavailable) message = conflictNow && live ? 'These dates were just booked. Choose other dates.' : 'These dates are unavailable.'
+  else if (!canRequest) message = 'Confirming availability for your dates…'
+
   return (
-    <>
-      <PropertiesNav />
-      <article className="card">
-        <div className="prop-detail-head">
-          <div>
-            <h1>{prop.title}</h1>
-            <div className="muted"><Rating rating={prop.rating} count={prop.review_count} /> · {label(prop.property_type)} ·{' '}
-              {a.line1 ? `${a.line1}, ` : ''}{a.city}, {a.state}{a.postal_code ? ` ${a.postal_code}` : ''}
-              {prop.status !== 'active' && <> · <span className={`status-pill ${prop.status}`}>{prop.status}</span></>}
-            </div>
-          </div>
-          <div className="actions">
-            {isGuest && (
-              <button className="btn" onClick={toggleSave} disabled={saving} aria-pressed={prop.is_saved}>
-                {prop.is_saved ? '♥ Saved' : '♡ Save'}
-              </button>
-            )}
-            {isOwner && <>
-              <Link className="btn" to={`/properties/host/${propertyId}/edit`}>Edit listing</Link>
-              <Link className="btn" to={`/properties/host/${propertyId}/availability`}>Manage availability</Link>
-            </>}
-          </div>
-        </div>
+    <ListingExperience listing={{ ...prop, city: prop.address.city, state: prop.address.state }}
+      photos={photos} back="/properties"
+      actions={<div className="actions">
+        {prop.status !== 'active' && <span className={`status-pill ${prop.status}`}>{label(prop.status)}</span>}
+        {isGuest && hostReady && prop.status === 'active' && <Link className="btn" to={`/messaging-reviews?property=${propertyId}`}>Contact host</Link>}
+        {isGuest && <button type="button" className="btn" onClick={toggleSave} disabled={saving}
+          aria-pressed={prop.is_saved}>{prop.is_saved ? '♥ Saved' : '♡ Save'}</button>}
+        {isOwner && <>
+          <Link className="btn" to={`/properties/host/${propertyId}/edit`}>Edit listing</Link>
+          <Link className="btn" to={`/properties/host/${propertyId}/availability`}>Manage availability</Link>
+        </>}
         <ErrorNotice info={notice} />
-
-        {photos.length > 0 && (
-          <div className={`prop-gallery ${photos.length === 1 ? 'single' : ''}`}>
-            <img src={photos[0]} alt={`${prop.title} photo 1`} />
-            {photos.length > 1 && <div className="side">
-              {photos.slice(1).map((src, i) => <img key={src} src={src} alt={`${prop.title} photo ${i + 2}`} />)}
-            </div>}
-          </div>
-        )}
-
-        <div className="prop-detail">
-          <div className="stack">
-            <div className="prop-facts">
-              <span>{prop.capacity} guests</span>
-              <span>{prop.bedrooms === 0 ? 'Studio' : `${prop.bedrooms} bedroom${prop.bedrooms > 1 ? 's' : ''}`}</span>
-              <span>{prop.bathrooms} bath{prop.bathrooms === 1 ? '' : 's'}</span>
-            </div>
-            <p>{prop.description}</p>
-            <section>
-              <h2>Amenities</h2>
-              {prop.amenities.length
-                ? <ul className="prop-amenities">{prop.amenities.map((x) => <li key={x}>{label(x)}</li>)}</ul>
-                : <p className="muted">No amenities listed.</p>}
-            </section>
-            <section>
-              <h2>Host</h2>
-              <p>{prop.host.name || 'Host details unavailable'}
-                {prop.host.verification_status && <> <span className={`badge badge-${prop.host.verification_status}`}>
-                  {prop.host.verification_status}</span></>}</p>
-            </section>
-            <section>
-              <h2>Availability</h2>
-              <p className="muted">{choosingOut ? 'Now pick your check-out date.' : 'Pick check-in, then check-out.'}</p>
-              <Calendar ranges={avail.ranges} selStart={checkIn} selEnd={checkOut} onDayClick={onDayClick}
-                isDisabled={isDisabled} flash={flash} />
-              <div className="cal-legend"><span className="l-blocked">Unavailable</span><span className="l-sel">Your dates</span></div>
-              <p className="prop-live" aria-live="polite">
-                <span className={`dot ${connected ? 'on' : ''}`} />{connected ? 'Live updates on' : 'Connecting to live updates…'}
-                {live && <> · last change received {live.at.toLocaleTimeString()} ({Math.round(live.latencyMs)} ms after the event)</>}
-              </p>
-            </section>
-          </div>
-
-          <aside className="card prop-book" aria-label="Booking">
-            <div><span className="prop-price">{money(prop.nightly_price)}</span> <span className="muted">/ night</span></div>
-            <div className="prop-row2">
-              <label className="field"><span className="field-label">Check-in</span>
-                <input type="date" min={today()} value={checkIn} onChange={(e) => setDates(e.target.value, '')} /></label>
-              <label className="field"><span className="field-label">Check-out</span>
-                <input type="date" min={checkIn ? addDays(checkIn, 1) : today()} value={checkOut}
-                  onChange={(e) => setDates(checkIn, e.target.value)} /></label>
-            </div>
-            {prop.price_estimate && (
-              <div className="prop-estimate">
-                <span>{money(prop.nightly_price)} × {prop.price_estimate.nights} nights</span><span>{money(prop.price_estimate.subtotal)}</span>
-                <span>Cleaning fee</span><span>{money(prop.price_estimate.cleaning_fee)}</span>
-                <span className="total">Total before fees</span><span className="total">{money(prop.price_estimate.total_before_fees)}</span>
-              </div>
-            )}
-            {unavailable && (
-              <div className="alert alert-error" role="alert">
-                {conflictNow && live ? 'These dates were just booked by someone else. Choose other dates.'
-                  : 'These dates are not available.'}
-              </div>
-            )}
-            {isGuest && (
-              <button className="btn btn-primary" disabled={!datesChosen || unavailable}
-                onClick={() => navigate(`/bookings?property_id=${propertyId}&check_in=${checkIn}&check_out=${checkOut}`)}>
-                Request to book
-              </button>
-            )}
-            {!datesChosen && <span className="field-hint">Choose dates to see the total.</span>}
-            {!isGuest && <span className="field-hint">Sign in as a guest to request a booking.</span>}
-          </aside>
-        </div>
-      </article>
-    </>
+      </div>}
+      availability={<section>
+        <h2>Availability</h2>
+        <p>{choosingOut ? 'Now pick your check-out date.' : 'Pick check-in, then check-out.'}</p>
+        <Calendar ranges={avail.ranges} selStart={checkIn} selEnd={checkOut} onDayClick={onDayClick}
+          isDisabled={isDisabled} flash={flash} />
+        <div className="cal-legend"><span className="l-blocked">Unavailable</span><span className="l-sel">Your dates</span></div>
+        <p className="prop-live" aria-live="polite">
+          <span className={`dot ${connected ? 'on' : ''}`} />{connected ? 'Live updates on' : 'Live updates offline'}
+          {live && <> · last change at {live.at.toLocaleTimeString()} ({Math.round(live.latencyMs)} ms after the event)</>}
+        </p>
+      </section>}
+      booking={<StayBookingPanel price={money(prop.nightly_price)} capacity={prop.capacity}
+        checkIn={checkIn} checkOut={checkOut} guests={guests}
+        onDates={setDates} onGuests={setGuests} estimate={currentQuote ? prop.price_estimate : null}
+        canRequest={canRequest} onRequest={checkout} message={message} />} />
   )
 }
 
 export default function PropertyDetailPage() {
-  return <RequireAuth><Detail /></RequireAuth>
+  const { id } = useParams()
+  return <RequireAuth><Detail key={id} /></RequireAuth>
 }

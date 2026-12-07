@@ -33,7 +33,7 @@ def test_guest_detail_with_dates_has_exact_doc_fields(client, make_property):
     assert (d["nightly_price"], d["cleaning_fee"], d["currency"]) == ("189.00", "60.00", "USD")
     assert (d["status"], d["rating"], d["review_count"], d["version"]) == ("active", "4.70", 23, 1)
     assert d["created_datetime"] == "2026-11-02T18:30:00Z"
-    assert d["host"] == {"host_id": TEST_HOST, "name": f"Host {TEST_HOST}", "verification_status": "verified"}
+    assert d["host"] == {"host_id": TEST_HOST, "name": f"Host {TEST_HOST}", "verification_status": "verified", "can_accept_bookings": True}
     assert d["is_saved"] is False and d["available_for_dates"] is True
     assert d["price_estimate"] == {"nights": 2, "subtotal": "378.00", "cleaning_fee": "60.00",
                                    "total_before_fees": "438.00"}
@@ -131,7 +131,7 @@ def test_x_cache_miss_then_hit_and_ttl(client, make_property, redis_fake, hosts)
     r2 = get(client, pid, token("guest", TEST_GUEST))
     assert (r1.headers["X-Cache"], r2.headers["X-Cache"]) == ("MISS", "HIT")
     assert redis_fake.ttl[f"property:{pid}"] == 600
-    assert hosts.calls == 1  # host fields are part of the cached detail
+    assert hosts.calls == 2  # account eligibility is refreshed even on a cache hit
     a, b = r1.json()["data"], r2.json()["data"]
     assert a == b
 
@@ -192,7 +192,7 @@ def test_user_service_down_host_fields_null_and_not_cached(client, make_property
     hosts.down = True
     r = get(client, pid, token("guest", TEST_GUEST))
     assert r.status_code == 200
-    assert r.json()["data"]["host"] == {"host_id": TEST_HOST, "name": None, "verification_status": None}
+    assert r.json()["data"]["host"] == {"host_id": TEST_HOST, "name": None, "verification_status": None, "can_accept_bookings": None}
     hosts.down = False
     r = get(client, pid, token("guest", TEST_GUEST))
     assert r.headers["X-Cache"] == "HIT"

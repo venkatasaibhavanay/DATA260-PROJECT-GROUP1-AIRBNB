@@ -174,6 +174,10 @@ class BookingWorker:
     def _rejection_reason(request: RequestedBooking, prop: PropertyRecord | None) -> str | None:
         if prop is None or prop.status != "active":
             return "PROPERTY_NOT_FOUND"
+        if prop.host_can_accept_bookings is False:
+            return "HOST_CANNOT_ACCEPT_BOOKINGS"
+        if prop.host_can_accept_bookings is None:
+            return "HOST_STATUS_UNAVAILABLE"
         if request.guest_count > prop.capacity:
             return "CAPACITY_EXCEEDED"
         return None

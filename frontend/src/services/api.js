@@ -4,12 +4,12 @@
 import axios from 'axios'
 
 export const API_URLS = {
-  users: import.meta.env.VITE_USER_API_URL,
-  properties: import.meta.env.VITE_PROPERTY_API_URL,
-  bookings: import.meta.env.VITE_BOOKING_API_URL,
-  messaging: import.meta.env.VITE_MESSAGING_API_URL,
-  ai: import.meta.env.VITE_AI_API_URL,
-  analytics: import.meta.env.VITE_ANALYTICS_API_URL,
+  users: import.meta.env.VITE_USER_API_URL || window.location.origin,
+  properties: import.meta.env.VITE_PROPERTY_API_URL || window.location.origin,
+  bookings: import.meta.env.VITE_BOOKING_API_URL || window.location.origin,
+  messaging: import.meta.env.VITE_MESSAGING_API_URL || window.location.origin,
+  ai: import.meta.env.VITE_AI_API_URL || window.location.origin,
+  analytics: import.meta.env.VITE_ANALYTICS_API_URL || window.location.origin,
 }
 
 // ---- Token store (memory + sessionStorage) ---------------------------------

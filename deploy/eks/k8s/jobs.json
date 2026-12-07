@@ -1,0 +1,171 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "metadata": {
+        "name": "initialize-kafka",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "backoffLimit": 2,
+        "activeDeadlineSeconds": 900,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "initialize-kafka",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "topics",
+                "image": "REGISTRY/staynest-property:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "120m",
+                    "memory": "256Mi"
+                  },
+                  "limits": {
+                    "memory": "768Mi",
+                    "cpu": "480m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-c",
+                  "\nfrom pathlib import Path\nfrom kafka.admin import KafkaAdminClient, NewTopic\n\ntopics = set()\nfor row in Path('/scripts/topics.txt').read_text().splitlines():\n    name = row.strip()\n    if name and not name.startswith('#'):\n        topics.update((name, name + '.dlq'))\n\nclient = KafkaAdminClient(bootstrap_servers='kafka:29092', request_timeout_ms=30000)\ntry:\n    missing = topics - set(client.list_topics())\n    if missing:\n        client.create_topics([\n            NewTopic(name, 3, 1, topic_configs={'max.message.bytes': '4194304'})\n            for name in sorted(missing)\n        ], timeout_ms=24000)\n    absent = topics - set(client.list_topics())\n    if absent:\n        raise RuntimeError(f'Kafka topics missing after initialization: {sorted(absent)}')\n    for name in sorted(topics):\n        print(f'topic ready: {name}')\n    print(f'All {len(topics)} Group 1 topics created.')\nfinally:\n    client.close()\n"
+                ],
+                "env": [
+                  {
+                    "name": "BOOTSTRAP",
+                    "value": "kafka:29092"
+                  },
+                  {
+                    "name": "TOPICS_FILE",
+                    "value": "/config/topics.txt"
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "scripts",
+                    "mountPath": "/scripts",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "scripts",
+                "configMap": {
+                  "name": "kafka-init"
+                }
+              }
+            ],
+            "restartPolicy": "Never"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "metadata": {
+        "name": "seed-properties",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "backoffLimit": 2,
+        "activeDeadlineSeconds": 900,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "seed-properties",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "seed",
+                "image": "REGISTRY/staynest-property:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-c",
+                  "\nimport json,time\nfrom sqlalchemy import create_engine,text\nfrom scripts.load_property_seed import SEED,load\nfrom shared.config import InfraSettings\ns=InfraSettings()\ne=create_engine(s.mysql_url)\nwith e.connect() as c:\n    counts=[c.execute(text(f'SELECT COUNT(*) FROM {t}')).scalar() for t in ('properties','property_photos','property_amenities','availability_blocks')]\nif any(counts):\n    raise SystemExit('Refusing to seed a populated catalog')\ndata=json.loads(SEED.read_text())\nload(e,data)\nprint('Initialized',len(data['properties']),'seed records')\n"
+                ],
+                "env": [
+                  {
+                    "name": "PYTHONPATH",
+                    "value": "/release:/srv"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "workingDir": "/release",
+                "volumeMounts": [
+                  {
+                    "name": "seed",
+                    "mountPath": "/release",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "seed",
+                "configMap": {
+                  "name": "property-seed",
+                  "items": [
+                    {
+                      "key": "load_property_seed.py",
+                      "path": "scripts/load_property_seed.py"
+                    },
+                    {
+                      "key": "properties.json",
+                      "path": "database/seed/properties.json"
+                    }
+                  ]
+                }
+              }
+            ],
+            "restartPolicy": "Never"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+import { listingTitle } from '../../services/listingTitle.js'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import FormField, { ErrorBanner } from '../../components/FormField.jsx'
+import { api, getErrorInfo } from '../../services/api.js'
+import { mediaUrl, propertyApi } from '../../services/properties.js'
+import { addDays, displayMoney, todayKey } from '../bookings/bookingDomain.js'
+
+const PATH = '/api/v1/ai/requests'
+const stopped = new Set(['failed', 'timed_out', 'needs_clarification', 'no_match', 'approved', 'rejected'])
+const labels = {
+  queued: 'Looking for stays that fit your preferences…',
+  pending_review: 'A possible match is awaiting review.',
+  approved: 'Your recommendation is ready.',
+  rejected: 'The suggested stay was not approved.',
+  no_match: 'No stays matched this search. Try a different budget or location.',
+  needs_clarification: 'Please add a city, guest count, and nightly budget to your request.',
+  timed_out: 'This search took too long. Try again.',
+  failed: 'We couldn’t finish this search. Try again or explore stays directly.',
+}
+
+function ResultCard({ id }) {
+  const [state, setState] = useState({ loading: true })
+  useEffect(() => {
+    let active = true
+    propertyApi.get(Number(id))
+      .then(({ data }) => { if (active) setState({ data }) })
+      .catch(() => { if (active) setState({ error: true }) })
+    return () => { active = false }
+  }, [id])
+  if (state.loading) return <p role="status">Loading listing…</p>
+  if (state.error) return <p className="muted">The suggested listing is currently unavailable.</p>
+  const property = state.data
+  return <Link className="card tile stay-ai-result" to={'/properties/' + property.property_id}>
+    {property.photos?.[0] && <img src={mediaUrl(property.photos[0].url)} alt="" />}
+    <div><strong>{listingTitle(property.title)}</strong><p>{property.address.city}, {property.address.state}</p>
+      <p>{displayMoney(property.nightly_price)} per night</p></div>
+  </Link>
+}
+
+export default function GuestConcierge() {
+  const [params, setParams] = useSearchParams()
+  const taskId = params.get('request') || ''
+  const [task, setTask] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [windowUsed, setWindowUsed] = useState(null)
+
+  useEffect(() => {
+    if (!taskId) return
+    const controller = new AbortController()
+    let timer
+    async function update() {
+      try {
+        const { data } = await api.ai.get(PATH + '/' + encodeURIComponent(taskId), { signal: controller.signal })
+        if (controller.signal.aborted) return
+        setTask(data)
+        setError(null)
+        if (!stopped.has(data.status)) timer = window.setTimeout(update, 2200)
+      } catch (failure) {
+        if (controller.signal.aborted) return
+        setError(getErrorInfo(failure))
+        if (!failure.response || failure.response.status >= 500) timer = window.setTimeout(update, 6500)
+      }
+    }
+    update()
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [taskId])
+
+  async function search(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const text = fields.get('text').trim()
+    const start = fields.get('check_in')
+    const end = fields.get('check_out')
+    setError(null)
+    if (!text || Boolean(start) !== Boolean(end) || (start && end <= start)) {
+      setError({ message: 'Describe your stay and enter both dates in order, or leave both dates blank.' })
+      return
+    }
+    const dates = { check_in: start || addDays(todayKey(), 7), check_out: end || addDays(todayKey(), 9) }
+    setParams({}, { replace: true })
+    setTask(null)
+    setWindowUsed(null)
+    setBusy(true)
+    try {
+      const { data } = await api.ai.post(PATH, { text, ...dates })
+      setWindowUsed(dates)
+      setParams({ request: data.task_id }, { replace: true })
+      setTask(data)
+    } catch (failure) {
+      setError(getErrorInfo(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const proposal = task?.proposal?.payload
+  const suggestedId = task?.status === 'approved' && task.authorized
+    ? task.decision?.edited_property_id || proposal?.recommended_property : null
+  const listing = /^[1-9]\d*$/.test(String(suggestedId)) ? suggestedId : null
+  return <section className="card sj-journey-panel">
+    <h1>Find your perfect stay</h1>
+    <p className="muted">Tell us where you’re going, who’s coming, and what matters most.</p>
+    <form className="form" onSubmit={search}>
+      <FormField label="Describe your ideal stay" hint="Include a city, number of guests, a nightly budget, and any must-have amenities.">
+        <textarea name="text" rows={4} placeholder="A stay in San Jose for two people, under $250 per night, with parking."
+          required maxLength={2000} />
+      </FormField>
+      <div className="row">
+        <FormField label="Check-in (optional)" name="check_in" type="date" min={todayKey()} />
+        <FormField label="Check-out (optional)" name="check_out" type="date" min={todayKey()} />
+      </div>
+      <p className="field-hint">Leave both dates blank to search for a two-night stay starting one week from today.</p>
+      <div className="actions"><button className="btn btn-primary" disabled={busy || task?.status === 'queued'}>
+        {busy || task?.status === 'queued' ? 'Finding stays…' : 'Find my stay'}
+      </button></div>
+    </form>
+    <ErrorBanner info={error && { message: error.message }} />
+    {taskId && <section className="stack stay-ai-results">
+      <h2>Recommendations</h2>
+      <p role="status">{labels[task?.status] || 'Checking your search…'}</p>
+      {windowUsed && <p className="muted">Search dates: {windowUsed.check_in} to {windowUsed.check_out}</p>}
+      {listing && <ResultCard key={listing} id={listing} />}
+      {proposal?.explanation && (listing || ['no_match', 'needs_clarification'].includes(task.status)) && <p>{proposal.explanation}</p>}
+      {suggestedId && !listing && <p className="muted">The result couldn’t be linked to a live listing.</p>}
+      {!listing && stopped.has(task?.status) && <Link to="/properties">Explore stays</Link>}
+      <details><summary>Technical details</summary><p>Request ID: <code>{taskId}</code></p>
+        {task?.trace_id && <p>Trace: <code>{task.trace_id}</code></p>}</details>
+    </section>}
+  </section>
+}
