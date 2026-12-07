@@ -44,6 +44,10 @@ def parse_guest_request(request: RecommendationRequest) -> GuestRequirements:
     rating = re.search(
         r"\brating of at least\s+(\d+(?:\.\d+)?)\b", text, re.IGNORECASE
     )
+    # Mask the explicit optional-parking phrase before extracting amenities.
+    amenity_text = re.sub(
+        r"\bparking\s+is\s+not\s+required\b", " ", text, flags=re.IGNORECASE
+    )
 
     return GuestRequirements(
         city=destination[1],
@@ -54,7 +58,7 @@ def parse_guest_request(request: RecommendationRequest) -> GuestRequirements:
         amenities=[
             amenity
             for amenity in SUPPORTED_AMENITIES
-            if re.search(rf"\b{amenity}\b", text, re.IGNORECASE)
+            if re.search(rf"\b{amenity}\b", amenity_text, re.IGNORECASE)
         ],
         minimum_rating=Decimal(rating[1]) if rating else None,
     )

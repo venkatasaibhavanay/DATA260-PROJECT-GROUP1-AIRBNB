@@ -1,0 +1,211 @@
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $repo = 'C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $python = Join-Path $env:LOCALAPPDATA 'Temp\data260-ai-test-venv\Scripts\python.exe'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $env:PYTHONPATH = "$(Join-Path $repo 'backend\ai-service');$repo"
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git -C "$repo" log -1 --format='%h %s'
+2c8ce99 Merge develop into feature/ai-angela
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git -C "$repo" status --short -- backend/ai-service/app/services/recommendations.py
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> from app.schemas.recommendations import RecommendationRequest
+>> from app.services.recommendations import parse_guest_request
+>>
+>> base = "I need a two-night stay in Sacramento for two people, under $220 per night, with wifi."
+>> cases = [
+>>     ("Optional parking", "Parking is not required.", {"wifi"}),
+>>     ("Required parking", "Parking is required.", {"wifi", "parking"}),
+>> ]
+>>
+>> for label, parking_sentence, expected in cases:
+>>     request = RecommendationRequest(
+>>         text=f"{base} {parking_sentence}",
+>>         check_in="2027-01-22",
+>>         check_out="2027-01-24",
+>>     )
+>>     actual = set(parse_guest_request(request).amenities)
+>>     print(f"\n{label}")
+>>     print(f"  Expected required amenities: {', '.join(sorted(expected))}")
+>>     print(f"  Actual required amenities:   {', '.join(sorted(actual))}")
+>>     print(f"  Result: {'PASS' if actual == expected else 'FAIL'}")
+>> '@ | & $python -B -
+
+Optional parking
+  Expected required amenities: wifi
+  Actual required amenities:   parking, wifi
+  Result: FAIL
+
+Required parking
+  Expected required amenities: parking, wifi
+  Actual required amenities:   parking, wifi
+  Result: PASS
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git -C "$repo" switch -c fix/ai-optional-parking
+Switched to a new branch 'fix/ai-optional-parking'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> if ($LASTEXITCODE -ne 0) { throw 'Branch creation failed.' }
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> notepad.exe (Join-Path $repo 'backend\ai-service\app\services\recommendations.py')
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $env:PYTHONPATH = "$(Join-Path $repo 'backend\ai-service');$repo"
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> from app.schemas.recommendations import RecommendationRequest
+>> from app.services.recommendations import parse_guest_request
+>>
+>> base = "I need a two-night stay in Sacramento for two people, under $220 per night"
+>> cases = [
+>>     ("Optional parking", f"{base}, with wifi. Parking is not required.", {"wifi"}),
+>>     ("Required parking", f"{base}, with wifi. Parking is required.", {"wifi", "parking"}),
+>>     ("Existing with-parking wording", f"{base}, with wifi and parking.", {"wifi", "parking"}),
+>> ]
+>>
+>> failed = []
+>> for label, text, expected in cases:
+>>     request = RecommendationRequest(
+>>         text=text,
+>>         check_in="2027-01-22",
+>>         check_out="2027-01-24",
+>>     )
+>>     actual = set(parse_guest_request(request).amenities)
+>>     passed = actual == expected
+>>     print(f"{'PASS' if passed else 'FAIL'} | {label} | actual={sorted(actual)} | expected={sorted(expected)}")
+>>     if not passed:
+>>         failed.append(label)
+>>
+>> if failed:
+>>     raise SystemExit("Failed cases: " + ", ".join(failed))
+>> '@ | & $python -B -
+PASS | Optional parking | actual=['wifi'] | expected=['wifi']
+PASS | Required parking | actual=['parking', 'wifi'] | expected=['parking', 'wifi']
+PASS | Existing with-parking wording | actual=['parking', 'wifi'] | expected=['parking', 'wifi']
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> if ($LASTEXITCODE -ne 0) { throw 'Parser regression check failed.' }
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git -C "$repo" --no-pager diff --check
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> if ($LASTEXITCODE -ne 0) { throw 'Git diff check failed.' }
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git -C "$repo" --no-pager diff -- backend/ai-service/app/services/recommendations.py
+diff --git a/backend/ai-service/app/services/recommendations.py b/backend/ai-service/app/services/recommendations.py
+index e4a4cf4..6145ec0 100644
+--- a/backend/ai-service/app/services/recommendations.py
++++ b/backend/ai-service/app/services/recommendations.py
+@@ -44,6 +44,10 @@ def parse_guest_request(request: RecommendationRequest) -> GuestRequirements:
+     rating = re.search(
+         r"\brating of at least\s+(\d+(?:\.\d+)?)\b", text, re.IGNORECASE
+     )
++       # Mask the explicit optional-parking phrase before extracting amenities.
++    amenity_text = re.sub(
++        r"\bparking\s+is\s+not\s+required\b", " ", text, flags=re.IGNORECASE
++    )
+
+     return GuestRequirements(
+         city=destination[1],
+@@ -54,7 +58,7 @@ def parse_guest_request(request: RecommendationRequest) -> GuestRequirements:
+         amenities=[
+             amenity
+             for amenity in SUPPORTED_AMENITIES
+-            if re.search(rf"\b{amenity}\b", text, re.IGNORECASE)
++            if re.search(rf"\b{amenity}\b", amenity_text, re.IGNORECASE)
+         ],
+         minimum_rating=Decimal(rating[1]) if rating else None,
+     )
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git switch feature/ai-angela
+Switched to branch 'feature/ai-angela'
+M       backend/ai-service/app/services/recommendations.py
+Your branch is up to date with 'origin/feature/ai-angela'.
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> if ($LASTEXITCODE -ne 0) { throw 'Branch switch failed. Stop here.' }
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $file = 'backend/ai-service/app/services/recommendations.py'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git commit -m "Respect optional parking in recommendation requests" -- $file
+[feature/ai-angela 04ac341] Respect optional parking in recommendation requests
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> if ($LASTEXITCODE -ne 0) { throw 'Commit failed. Check the Git output.' }
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git log -1 --oneline --decorate
+04ac341 (HEAD -> feature/ai-angela) Respect optional parking in recommendation requests
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git status --short -- $file
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $repo = (Get-Location).Path
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $python = Join-Path $env:LOCALAPPDATA 'Temp\data260-ai-test-venv\Scripts\python.exe'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $env:PYTHONPATH = "$(Join-Path $repo 'backend\ai-service');$repo"
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git log -1 --oneline 2c8ce99
+2c8ce99 (origin/feature/ai-angela, fix/ai-optional-parking) Merge develop into feature/ai-angela
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> git log -1 --oneline feature/ai-angela
+04ac341 (HEAD -> feature/ai-angela) Respect optional parking in recommendation requests
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> import subprocess
+>> import sys
+>> from types import ModuleType
+>>
+>> from app.schemas.recommendations import RecommendationRequest
+>> from tools.evaluate_recommendations import local_debate
+>>
+>> path = "backend/ai-service/app/services/recommendations.py"
+>>
+>> def load_version(ref, name):
+>>     source = subprocess.check_output(["git", "show", f"{ref}:{path}"])
+>>     module = ModuleType(name)
+>>     sys.modules[name] = module
+>>     exec(compile(source, f"{ref}:{path}", "exec"), module.__dict__)
+>>     return module
+>>
+>> before = load_version("2c8ce99", "recommendations_before")
+>> after = load_version("feature/ai-angela", "recommendations_after")
+>>
+>> request = RecommendationRequest(
+>>     text=(
+>>         "I need a two-night stay in Sacramento for two people, "
+>>         "under $220 per night, with wifi. Parking is not required."
+>>     ),
+>>     check_in="2027-01-22",
+>>     check_out="2027-01-24",
+>> )
+>>
+>> common = {
+>>     "city": "Sacramento",
+>>     "capacity": 2,
+>>     "available_nights": ["2027-01-22", "2027-01-23"],
+>>     "rating": "4.7",
+>>     "evidence": [],
+>> }
+>> listings = [
+>>     {**common, "property_id": "sac-wifi-only", "nightly_price": "160.00",
+>>      "amenities": ["wifi"]},
+>>     {**common, "property_id": "sac-with-parking", "nightly_price": "190.00",
+>>      "amenities": ["wifi", "parking"]},
+>> ]
+>>
+>> def run(label, version):
+>>     requirements = version.parse_guest_request(request)
+>>     snapshot = version.build_candidate_snapshot(requirements, listings)
+>>     proposal, reflection = local_debate(snapshot, version.AGENTS)
+>>     print(f"\n{label}")
+>>     print(f"  Required amenities: {sorted(requirements.amenities)}")
+>>     print(f"  Ranked properties: {proposal['ranked_property_ids']}")
+>>     print(f"  Recommended property: {proposal['recommended_property']}")
+>>     print(f"  Reflection: {reflection['decision']}")
+>>     return set(requirements.amenities), proposal, reflection
+>>
+>> old_amenities, old, old_reflection = run("Before | 2c8ce99", before)
+>> new_amenities, new, new_reflection = run("After | feature/ai-angela", after)
+>>
+>> assert old_amenities == {"wifi", "parking"}, old_amenities
+>> assert old["ranked_property_ids"] == ["sac-with-parking"], old
+>> assert old["recommended_property"] == "sac-with-parking", old
+>> assert new_amenities == {"wifi"}, new_amenities
+>> assert set(new["ranked_property_ids"]) == {"sac-wifi-only", "sac-with-parking"}, new
+>> assert new["recommended_property"] == "sac-wifi-only", new
+>> assert old_reflection["decision"] == new_reflection["decision"] == "keep"
+>> print("\nPASS: the parser fix restored the eligible Wi-Fi-only listing and changed the recommendation.")
+>> '@ | & $python -B -
+
+Before | 2c8ce99
+  Required amenities: ['parking', 'wifi']
+  Ranked properties: ['sac-with-parking']
+  Recommended property: sac-with-parking
+  Reflection: keep
+
+After | feature/ai-angela
+  Required amenities: ['wifi']
+  Ranked properties: ['sac-wifi-only', 'sac-with-parking']
+  Recommended property: sac-wifi-only
+  Reflection: keep
+
+PASS: the parser fix restored the eligible Wi-Fi-only listing and changed the recommendation.
