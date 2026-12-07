@@ -8,3 +8,4 @@
 -r analytics-service/requirements.txt
 pytest>=8.0
 httpx>=0.27
+mongomock>=4.3,<5
