@@ -1,0 +1,290 @@
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> & {
+>>     $api = 'http://127.0.0.1:8141/api/v1/ai/requests'
+>>     $secureToken = Read-Host 'Paste your guest access token' -AsSecureString
+>>     $token = [System.Net.NetworkCredential]::new('', $secureToken).Password
+>>
+>>     $requests = [ordered]@{
+>>         A = 'I need a two-night stay in San Jose for two people, under $200 per night, with parking, a kitchen, and a rating of at least 4.3.'
+>>         B = 'I need a two-night stay in San Jose for two people, under $240 per night, with parking and a rating of at least 4.8.'
+>>         C = 'I need a two-night stay in San Jose for two people, under $225 per night, with a kitchen and a rating of at least 4.6.'
+>>     }
+>>
+>>     $jobs = foreach ($label in $requests.Keys) {
+>>         Start-Job -ArgumentList $label, $requests[$label], $api, $token -ScriptBlock {
+>>             param($label, $requestText, $api, $token)
+>>
+>>             $body = @{
+>>                 text      = $requestText
+>>                 check_in  = '2027-01-15'
+>>                 check_out = '2027-01-17'
+>>             } | ConvertTo-Json
+>>
+>>             try {
+>>                 $response = Invoke-RestMethod -Method Post -Uri $api `
+>>                     -Headers @{ Authorization = "Bearer $token" } `
+>>                     -ContentType 'application/json' -Body $body `
+>>                     -TimeoutSec 15 -ErrorAction Stop
+>>
+>>                 [pscustomobject]@{
+>>                     Case   = $label
+>>                     TaskId = $response.data.task_id
+>>                     Status = $response.data.status
+>>                     Error  = $null
+>>                 }
+>>             } catch {
+>>                 [pscustomobject]@{
+>>                     Case   = $label
+>>                     TaskId = $null
+>>                     Status = 'submission_error'
+>>                     Error  = $_.Exception.Message
+>>                 }
+>>             }
+>>         }
+>>     }
+>>
+>>     try {
+>>         $jobs | Receive-Job -Wait | Select-Object Case, TaskId, Status, Error |
+>>             Sort-Object Case | Format-Table -AutoSize
+>>     } finally {
+>>         $jobs | Remove-Job -Force
+>>     }
+>> }
+Paste your guest access token: ****************************************************************************************************************************************************************************************************************************************************************
+
+Case TaskId                               Status Error
+---- ------                               ------ -----
+A    51a97f86-12fa-4589-a7d1-45e72370ac19 queued
+B    bfa38e82-0107-4f8b-9857-8827440b59a9 queued
+C    0bc45c5c-3c27-4802-8962-d7bd8351f475 queued
+
+
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $repo = 'C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $python = Join-Path $env:LOCALAPPDATA 'Temp\data260-ai-test-venv\Scripts\python.exe'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $env:PYTHONPATH = "$(Join-Path $repo 'backend\ai-service');$repo"
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $debateIds = @(
+>>     (Read-Host 'Paste task ID for case A').Trim()
+>>     (Read-Host 'Paste task ID for case B').Trim()
+>>     (Read-Host 'Paste task ID for case C').Trim()
+>> )
+Paste task ID for case A: 51a97f86-12fa-4589-a7d1-45e72370ac19
+Paste task ID for case B: bfa38e82-0107-4f8b-9857-8827440b59a9
+Paste task ID for case C: 0bc45c5c-3c27-4802-8962-d7bd8351f475
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> import sys
+>> from collections import Counter
+>> from datetime import datetime, timezone
+>> from uuid import UUID
+>>
+>> from app.database.connection import get_mongo_db
+>>
+>> try:
+>>     ids = [str(UUID(value)) for value in sys.argv[1:]]
+>> except ValueError:
+>>     raise SystemExit("Enter the full task UUID for each case.")
+>> if len(ids) != 3 or len(set(ids)) != 3:
+>>     raise SystemExit("Supply three distinct task IDs.")
+>>
+>> tasks = {
+>>     task["_id"]: task
+>>     for task in get_mongo_db()["ai_tasks"].find(
+>>         {"_id": {"$in": ids}},
+>>         {"request": 1, "status": 1, "trace_id": 1, "debate_messages": 1, "proposal": 1},
+>>     )
+>> }
+>>
+>> windows = []
+>> trace_ids = []
+>> event_owners = {}
+>> issues = []
+>>
+>> for label, task_id in zip("ABC", ids):
+>>     task = tasks.get(task_id)
+>>     if task is None:
+>>         issues.append(f"{label}: task not found ({task_id})")
+>>         continue
+>>
+>>     trace_id = task.get("trace_id")
+>>     trace_ids.append(trace_id)
+>>     proposal = task.get("proposal") or {}
+>>     payload = proposal.get("payload") or {}
+>>     messages = task.get("debate_messages") or []
+>>     rounds = [event for event in messages if event.get("event_type", "").startswith("debate.round.")]
+>>     round_counts = Counter(event["event_type"] for event in rounds)
+>>
+>>     print(f"\nCase {label} | {task_id} | {task.get('status')}")
+>>     print(f"  Request: {(task.get('request') or {}).get('text')}")
+>>     print(f"  Trace: {trace_id}")
+>>     print(f"  Rounds: {dict(sorted(round_counts.items()))}")
+>>     print(f"  Result: {payload.get('recommended_property')} | Proposal event: {proposal.get('event_id')}")
+>>
+>>     if task.get("status") != "pending_review" or not proposal.get("event_id"):
+>>         issues.append(f"{label}: no completed proposal awaiting review")
+>>     if not {"debate.round.0", "debate.round.1", "debate.round.2"} <= round_counts.keys():
+>>         issues.append(f"{label}: missing round evidence (cache_status={payload.get('cache_status')})")
+>>
+>>     for event in messages:
+>>         event_id = event.get("event_id")
+>>         entity = event.get("entity") or {}
+>>         if event.get("trace_id") != trace_id or entity.get("entity_id") != task_id:
+>>             issues.append(f"{label}: event {event_id} has a mismatched trace or task ID")
+>>         if event_id and event_owners.setdefault(event_id, label) != label:
+>>             issues.append(f"{label}: event {event_id} also appears under another task")
+>>
+>>     if rounds:
+>>         times = []
+>>         for event in rounds:
+>>             timestamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+>>             times.append(timestamp.astimezone(timezone.utc))
+>>         windows.append((min(times), max(times)))
+>>         print(f"  Debate window (UTC): {min(times).isoformat()} to {max(times).isoformat()}")
+>>
+>> if len(trace_ids) != 3 or not all(trace_ids) or len(set(trace_ids)) != 3:
+>>     issues.append("Expected three distinct, nonempty trace IDs.")
+>>
+>> print()
+>> if len(windows) == 3:
+>>     overlap_start = max(start for start, _ in windows)
+>>     overlap_end = min(end for _, end in windows)
+>>     overlap = (overlap_end - overlap_start).total_seconds()
+>>     print(f"Three-way debate overlap: {'YES' if overlap > 0 else 'NO'}")
+>>     if overlap > 0:
+>>         print(f"Shared interval: {overlap:.3f} seconds")
+>> else:
+>>     print("Three-way debate overlap: insufficient round evidence")
+>>
+>> if issues:
+>>     print("Stored trace check: CHECK REQUIRED")
+>>     for issue in issues:
+>>         print(f"  {issue}")
+>> else:
+>>     print("Stored trace check: PASS")
+>> '@ | & $python -B - @debateIds
+
+Case A | 51a97f86-12fa-4589-a7d1-45e72370ac19 | pending_review
+  Request: I need a two-night stay in San Jose for two people, under $200 per night, with parking, a kitchen, and a rating of at least 4.3.
+  Trace: c16f6d9c-513e-48ac-8f50-f0aba659bff3
+  Rounds: {'debate.round.0': 3, 'debate.round.1': 1, 'debate.round.2': 3}
+  Result: property-a | Proposal event: 09fb7bed-371f-475d-8a44-71899737c637
+  Debate window (UTC): 2026-12-07T08:40:57.111104+00:00 to 2026-12-07T08:40:57.338097+00:00
+
+Case B | bfa38e82-0107-4f8b-9857-8827440b59a9 | pending_review
+  Request: I need a two-night stay in San Jose for two people, under $240 per night, with parking and a rating of at least 4.8.
+  Trace: 6d8bfa92-6222-4280-9fe0-c8df7dd394ea
+  Rounds: {'debate.round.0': 3, 'debate.round.1': 1, 'debate.round.2': 3}
+  Result: property-b | Proposal event: 0060f3cc-0c9c-477a-adec-b9896ba0f821
+  Debate window (UTC): 2026-12-07T08:40:57.135615+00:00 to 2026-12-07T08:40:57.363514+00:00
+
+Case C | 0bc45c5c-3c27-4802-8962-d7bd8351f475 | pending_review
+  Request: I need a two-night stay in San Jose for two people, under $225 per night, with a kitchen and a rating of at least 4.6.
+  Trace: 37581db4-dac5-40e0-a7d1-a6eedb5fba20
+  Rounds: {'debate.round.0': 3, 'debate.round.1': 1, 'debate.round.2': 3}
+  Result: property-b | Proposal event: 343c5df7-3bf1-4eba-a7a5-53d65b2c2191
+  Debate window (UTC): 2026-12-07T08:40:57.050962+00:00 to 2026-12-07T08:40:57.313103+00:00
+
+Three-way debate overlap: YES
+Shared interval: 0.177 seconds
+Stored trace check: PASS
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $repo = 'C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $python = Join-Path $env:LOCALAPPDATA 'Temp\data260-ai-test-venv\Scripts\python.exe'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $env:PYTHONPATH = "$(Join-Path $repo 'backend\ai-service');$repo"
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> from app.database.connection import get_mongo_db
+>> from app.schemas.recommendations import GuestRequirements, RecommendationRequest
+>> from app.services.recommendations import parse_guest_request, rank_properties, to_listing
+>>
+>> cases = {
+>>     "A": "51a97f86-12fa-4589-a7d1-45e72370ac19",
+>>     "B": "bfa38e82-0107-4f8b-9857-8827440b59a9",
+>>     "C": "0bc45c5c-3c27-4802-8962-d7bd8351f475",
+>> }
+>> tasks = get_mongo_db()["ai_tasks"]
+>> failures = []
+>>
+>> for label, task_id in cases.items():
+>>     task = tasks.find_one({"_id": task_id})
+>>     if task is None:
+>>         failures.append(f"{label}: task not found")
+>>         continue
+>>
+>>     snapshots = [
+>>         event for event in task.get("debate_messages", [])
+>>         if event.get("event_type") == "ai.parsed"
+>>     ]
+>>     if len(snapshots) != 1:
+>>         failures.append(f"{label}: expected one snapshot, found {len(snapshots)}")
+>>         continue
+>>
+>>     event = snapshots[0]
+>>     snapshot = event["payload"]
+>>     requirements = GuestRequirements.model_validate(snapshot["requirements"])
+>>     expected = parse_guest_request(RecommendationRequest.model_validate(task["request"]))
+>>     eligible = {
+>>         item.property_id
+>>         for item in rank_properties(requirements, [to_listing(row) for row in snapshot["listings"]])
+>>     }
+>>
+>>     proposal = (task.get("proposal") or {}).get("payload") or {}
+>>     ranked = set(proposal.get("ranked_property_ids") or [])
+>>     recommended = proposal.get("recommended_property")
+>>
+>>     checks = {
+>>         "snapshot matches task and trace": (
+>>             event.get("entity", {}).get("entity_id") == task_id
+>>             and bool(task.get("trace_id"))
+>>             and event.get("trace_id") == task["trace_id"]
+>>         ),
+>>         "snapshot requirements match original request": requirements == expected,
+>>         "all ranked properties are eligible": bool(ranked) and ranked <= eligible,
+>>         "recommended property is eligible and ranked": recommended in eligible and recommended in ranked,
+>>     }
+>>
+>>     print(f"\nCase {label} | Task {task_id} | Trace {task.get('trace_id')}")
+>>     print(f"  Snapshot event: {event.get('event_id')}")
+>>     print(f"  Eligible properties: {', '.join(sorted(eligible)) or '(none)'}")
+>>     print(f"  Ranked properties: {', '.join(sorted(ranked)) or '(none)'}")
+>>     print(f"  Recommended property: {recommended}")
+>>     for name, passed in checks.items():
+>>         print(f"  {'PASS' if passed else 'FAIL'} | {name}")
+>>         if not passed:
+>>             failures.append(f"{label}: {name}")
+>>
+>> if failures:
+>>     raise SystemExit("\nCandidate-pool verification failed:\n" + "\n".join(failures))
+>>
+>> print("\nPASS: All three proposals are consistent with their own stored candidate snapshots.")
+>> '@ | & $python -B -
+
+Case A | Task 51a97f86-12fa-4589-a7d1-45e72370ac19 | Trace c16f6d9c-513e-48ac-8f50-f0aba659bff3
+  Snapshot event: 53d58188-7990-4a96-a2ac-cbb53da9959b
+  Eligible properties: property-a
+  Ranked properties: property-a
+  Recommended property: property-a
+  PASS | snapshot matches task and trace
+  PASS | snapshot requirements match original request
+  PASS | all ranked properties are eligible
+  PASS | recommended property is eligible and ranked
+
+Case B | Task bfa38e82-0107-4f8b-9857-8827440b59a9 | Trace 6d8bfa92-6222-4280-9fe0-c8df7dd394ea
+  Snapshot event: b0275e96-7573-4dce-b0f5-ddff36ffb97f
+  Eligible properties: property-b
+  Ranked properties: property-b
+  Recommended property: property-b
+  PASS | snapshot matches task and trace
+  PASS | snapshot requirements match original request
+  PASS | all ranked properties are eligible
+  PASS | recommended property is eligible and ranked
+
+Case C | Task 0bc45c5c-3c27-4802-8962-d7bd8351f475 | Trace 37581db4-dac5-40e0-a7d1-a6eedb5fba20
+  Snapshot event: 0dbd63c7-cabc-4d4b-9b34-0acdbad9d542
+  Eligible properties: property-a, property-b
+  Ranked properties: property-a, property-b
+  Recommended property: property-b
+  PASS | snapshot matches task and trace
+  PASS | snapshot requirements match original request
+  PASS | all ranked properties are eligible
+  PASS | recommended property is eligible and ranked
+
+PASS: All three proposals are consistent with their own stored candidate snapshots.

@@ -1,0 +1,62 @@
+[
+  {
+    "city": "San Jose",
+    "capacity": 2,
+    "amenities": [
+      "parking",
+      "kitchen"
+    ],
+    "available_nights": [
+      "2027-01-15",
+      "2027-01-16"
+    ],
+    "property_id": "property-a",
+    "nightly_price": "189.00",
+    "rating": "4.6",
+    "evidence": [
+      {
+        "id": "tie-a-cancel",
+        "kind": "cancellation",
+        "summary": "The host canceled a confirmed stay in the demo snapshot."
+      }
+    ]
+  },
+  {
+    "city": "San Jose",
+    "capacity": 2,
+    "amenities": [
+      "parking",
+      "kitchen"
+    ],
+    "available_nights": [
+      "2027-01-15",
+      "2027-01-16"
+    ],
+    "property_id": "property-b",
+    "nightly_price": "209.00",
+    "rating": "4.8",
+    "evidence": []
+  },
+  {
+    "city": "San Jose",
+    "capacity": 2,
+    "amenities": [
+      "parking",
+      "kitchen"
+    ],
+    "available_nights": [
+      "2027-01-15",
+      "2027-01-16"
+    ],
+    "property_id": "property-c",
+    "nightly_price": "229.00",
+    "rating": "4.9",
+    "evidence": [
+      {
+        "id": "tie-c-clean",
+        "kind": "cleanliness",
+        "summary": "A guest reported a cleanliness issue in the demo snapshot."
+      }
+    ]
+  }
+]

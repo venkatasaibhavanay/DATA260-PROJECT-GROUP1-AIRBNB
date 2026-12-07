@@ -1,0 +1,233 @@
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $repo = (Get-Location).Path
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> $python = Join-Path $env:LOCALAPPDATA 'Temp\data260-ai-test-venv\Scripts\python.exe'
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB>
+PS C:\Users\wei_1\Desktop\AngelaWei\Angela-projects\Data260\Project260\DATA260-PROJECT-GROUP1-AIRBNB> @'
+>> import json
+>> import re
+>> import sys
+>> from pathlib import Path
+>>
+>> repo = Path(sys.argv[1])
+>> tests = repo / "backend" / "ai-service" / "tests"
+>> search_id = "search-06"
+>>
+>> dataset = json.loads(
+>>     (tests / "section7-synthetic-benchmark.json").read_text(encoding="utf-8-sig")
+>> )
+>> case = next(case for case in dataset["cases"] if case["id"] == search_id)
+>> properties = {row["property_id"]: row for row in dataset["listings"]}
+>>
+>> text = (tests / "Top_10_Labels-Angela.txt").read_text(encoding="utf-8-sig")
+>> block = re.search(
+>>     rf"^Search:[ \t]*{re.escape(search_id)}[ \t]*\r?\n(.*?)(?=^Search:|\Z)",
+>>     text,
+>>     re.MULTILINE | re.DOTALL,
+>> )
+>> if block is None:
+>>     raise SystemExit(f"Angela's ranking for {search_id} was not found.")
+>> angela = re.findall(r"^[ \t]*\d+\.[ \t]*(\S+)", block[1], re.MULTILINE)
+>>
+>> handoff = repo / "evaluation" / "human-labels" / "sanjana_rankings_search01-50.json"
+>> sanjana = json.loads(handoff.read_text(encoding="utf-8-sig"))["rankings"]["Search 06"]
+>>
+>> for name, ranking in [("Angela", angela), ("Sanjana", sanjana)]:
+>>     if len(ranking) != 10 or len(set(ranking)) != 10 or not set(ranking) <= properties.keys():
+>>         raise SystemExit(f"{name}'s ranking must contain 10 distinct IDs from the pool.")
+>>
+>> print(f"\n{search_id} | {case.get('category', '')}")
+>> print(json.dumps(case["request"], indent=2, ensure_ascii=False))
+>>
+>> print(f"\n{'Rank':<6}{'Angela':<16}{'Sanjana':<16}")
+>> for rank, (left, right) in enumerate(zip(angela, sanjana), 1):
+>>     print(f"{rank:<6}{left:<16}{right:<16}")
+>>
+>> shared = set(angela) & set(sanjana)
+>> print(f"\nShared picks ({len(shared)}/10): {', '.join(sorted(shared))}")
+>>
+>> print("\nListing evidence for the combined shortlist")
+>> for property_id in sorted(set(angela) | set(sanjana)):
+>>     row = properties[property_id]
+>>     left = angela.index(property_id) + 1 if property_id in angela else "-"
+>>     right = sanjana.index(property_id) + 1 if property_id in sanjana else "-"
+>>     print(f"\n{property_id} | Angela rank {left} | Sanjana rank {right}")
+>>     for field in ("city", "nightly_price", "rating", "capacity", "amenities",
+>>                   "available_nights", "evidence"):
+>>         value = json.dumps(row.get(field), ensure_ascii=False)
+>>         print(f"  {field}: {value}")
+>> '@ | & $python -B - $repo
+
+search-06 | student
+{
+  "text": "I need a 2-night stay in San Francisco for 2 people, under $240 per night, with wifi and kitchen.",
+  "check_in": "2027-01-17",
+  "check_out": "2027-01-19"
+}
+
+Rank  Angela          Sanjana
+1     sf-027          sf-009
+2     sf-008          sf-022
+3     sf-023          sf-006
+4     sf-012          sf-002
+5     sf-010          sf-023
+6     sf-003          sf-001
+7     sf-021          sf-007
+8     sf-009          sf-015
+9     sf-011          sf-016
+10    sf-020          sf-012
+
+Shared picks (3/10): sf-009, sf-012, sf-023
+
+Listing evidence for the combined shortlist
+
+sf-001 | Angela rank - | Sanjana rank 6
+  city: "San Francisco"
+  nightly_price: "179.00"
+  rating: "4.4"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-002 | Angela rank - | Sanjana rank 4
+  city: "San Francisco"
+  nightly_price: "179.00"
+  rating: "4.5"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-003 | Angela rank 6 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "214.00"
+  rating: "4.8"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-006 | Angela rank - | Sanjana rank 3
+  city: "San Francisco"
+  nightly_price: "174.00"
+  rating: "4.6"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-007 | Angela rank - | Sanjana rank 7
+  city: "San Francisco"
+  nightly_price: "179.00"
+  rating: "4.4"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-008 | Angela rank 2 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "223.00"
+  rating: "5.0"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-009 | Angela rank 8 | Sanjana rank 1
+  city: "San Francisco"
+  nightly_price: "167.00"
+  rating: "4.7"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-010 | Angela rank 5 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "215.00"
+  rating: "4.9"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-011 | Angela rank 9 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "219.00"
+  rating: "4.7"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-012 | Angela rank 4 | Sanjana rank 10
+  city: "San Francisco"
+  nightly_price: "212.00"
+  rating: "4.9"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-015 | Angela rank - | Sanjana rank 8
+  city: "San Francisco"
+  nightly_price: "182.00"
+  rating: "4.5"
+  capacity: 4
+  amenities: ["kitchen", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: [{"id": "synthetic-sf-015-1", "kind": "cleanliness", "summary": "A guest reported a cleanliness issue at check-in."}]
+
+sf-016 | Angela rank - | Sanjana rank 9
+  city: "San Francisco"
+  nightly_price: "201.00"
+  rating: "4.4"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-020 | Angela rank 10 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "226.00"
+  rating: "4.7"
+  capacity: 6
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-021 | Angela rank 7 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "222.00"
+  rating: "4.8"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-022 | Angela rank - | Sanjana rank 2
+  city: "San Francisco"
+  nightly_price: "165.00"
+  rating: "4.5"
+  capacity: 4
+  amenities: ["kitchen", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-023 | Angela rank 3 | Sanjana rank 5
+  city: "San Francisco"
+  nightly_price: "196.00"
+  rating: "4.9"
+  capacity: 4
+  amenities: ["kitchen", "laundry", "parking", "pool", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []
+
+sf-027 | Angela rank 1 | Sanjana rank -
+  city: "San Francisco"
+  nightly_price: "169.00"
+  rating: "3.9"
+  capacity: 3
+  amenities: ["kitchen", "laundry", "parking", "wifi"]
+  available_nights: ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31"]
+  evidence: []

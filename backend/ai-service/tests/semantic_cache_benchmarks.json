@@ -1,0 +1,82 @@
+{
+  "configuration": "B",
+  "cache_status": "disabled",
+  "properties": 200,
+  "search_cases": 50,
+  "requests": 10000,
+  "workers": 100,
+  "wall_seconds": 65.251,
+  "requests_per_second": 153.25,
+  "p50_latency_ms": 6.56,
+  "statuses": {
+    "pending_review": 10000
+  }
+}
+{
+  "configuration": "B+S",
+  "cache_status": "enabled",
+  "properties": 200,
+  "search_cases": 50,
+  "requests": 10000,
+  "workers": 100,
+  "wall_seconds": 11.179,
+  "requests_per_second": 894.52,
+  "p50_latency_ms": 78.63,
+  "statuses": {
+    "pending_review": 10000
+  },
+  "cache_start": "cold",
+  "cache_ttl_seconds": 300,
+  "cache_hits": 9949,
+  "cache_misses": 51,
+  "cache_hit_rate_percent": 99.49,
+  "p50_latency_ms_by_cache_status": {
+    "miss": 11.58,
+    "hit": 78.97
+  }
+}
+{
+  "configuration": "B+S+K",
+  "cache_status": "enabled",
+  "properties": 200,
+  "search_cases": 50,
+  "requests": 10000,
+  "workers": 100,
+  "wall_seconds": 792.623,
+  "requests_per_second": 12.62,
+  "p50_latency_ms": 5796.21,
+  "statuses": {
+    "pending_review": 10000
+  },
+  "cache_hits": 9698,
+  "cache_misses": 302,
+  "cache_hit_rate_percent": 96.98,
+  "p50_latency_ms_by_cache_status": {
+    "miss": 42425.54,
+    "hit": 5752.73
+  },
+  "completion_transport": "http_polling",
+  "poll_interval_ms": 100
+}
+{
+  "configuration": "B+S+K+Other",
+  "cache_status": "enabled",
+  "properties": 200,
+  "search_cases": 50,
+  "requests": 10000,
+  "workers": 100,
+  "wall_seconds": 829.85,
+  "requests_per_second": 12.05,
+  "p50_latency_ms": 5842.73,
+  "statuses": {
+    "pending_review": 10000
+  },
+  "cache_hits": 9689,
+  "cache_misses": 311,
+  "cache_hit_rate_percent": 96.89,
+  "p50_latency_ms_by_cache_status": {
+    "miss": 57105.27,
+    "hit": 5790.34
+  },
+  "completion_transport": "websocket"
+}
