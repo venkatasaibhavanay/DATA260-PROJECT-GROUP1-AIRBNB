@@ -11,7 +11,7 @@ const trace = 'c2b3c787-1654-4a1e-9d8f-b45846fac138'
 const listing = {
   property_id: 2001, title: 'Coast House', address: { city: 'Big Sur', state: 'California' },
   description: 'A quiet coastal home.', capacity: 2, bedrooms: 1, bathrooms: 1, amenities: ['Wi-Fi'],
-  host: { host_id: 501, name: 'Avery' }, status: 'active', nightly_price: '175.00', cleaning_fee: '60.00',
+  host: { host_id: 501, can_accept_bookings: true, name: 'Avery' }, status: 'active', nightly_price: '175.00', cleaning_fee: '60.00',
   currency: 'USD', available_for_dates: true,
 }
 const price = {
@@ -240,7 +240,8 @@ for (const [verb, status] of [['approve', 'pending_host'], ['decline', 'pending_
       return { data: { status: { approve: 'approved', decline: 'declined', cancel: 'cancelled' }[action] } }
     })
     await page.goto('/bookings?view=host')
-    await page.getByLabel('Your properties').selectOption('2001')
+    await page.getByRole('combobox', { name: 'Your properties' }).click()
+    await page.getByRole('option', { name: listing.title, exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Jordan' })).toBeVisible()
     const label = verb[0].toUpperCase() + verb.slice(1)
     await page.getByRole('button', { name: label, exact: true }).click()
@@ -285,7 +286,7 @@ test('live-shaped listing uses Property media and dated availability without an 
   await expect.poll(() => media.map((url) => url.pathname).sort()).toEqual([
     '/media/properties/2001/1.jpg', '/media/properties/2001/2.jpg',
   ])
-  expect(media.every((url) => url.port === '8111')).toBe(true)
+  expect(media.every((url) => url.origin === 'http://127.0.0.1:54931')).toBe(true)
   await selectDates(page)
   await expect(page.getByRole('alert')).toHaveText('These nights are unavailable. Choose different dates.')
   await expect(page.getByRole('button', { name: 'Reserve', exact: true })).toBeDisabled()
@@ -344,8 +345,11 @@ test('property deletion refreshes the host dashboard and cancellation details', 
     type: 'reservation_status', reservation_id: reservation, status: 'cancelled',
     previous_status: 'pending_host', reason: 'property_deleted', trace_id: trace,
   }))
-  await expect(page.getByRole('option', { name: 'Property 2001' })).toHaveCount(1)
-  await expect(page.getByLabel('Your properties')).toHaveValue('2001')
+  const propertyPicker = page.getByRole('combobox', { name: 'Your properties' })
+  await expect(propertyPicker).toHaveText('Property 2001')
+  await propertyPicker.click()
+  await expect(page.getByRole('option', { name: 'Property 2001', selected: true })).toBeVisible()
+  await propertyPicker.press('Escape')
   await expect(page.getByText('No reservations in this view')).toBeVisible()
   await page.getByRole('button', { name: 'Closed', exact: true }).click()
   await page.getByRole('button', { name: 'View details' }).click()

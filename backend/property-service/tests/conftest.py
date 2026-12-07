@@ -129,10 +129,25 @@ class FakeHosts:
         self.calls += 1
         if self.down:
             return None
-        return {"host_id": host_id, "name": f"Host {host_id}", "verification_status": "verified"}
+        return {"host_id": host_id, "name": f"Host {host_id}", "verification_status": "verified", "can_accept_bookings": True}
 
 
 # ---------- fixtures ----------
+
+BOOKING_SQL = Path(__file__).resolve().parents[3] / "database/mysql/04_bookings.sql"
+
+
+def _ensure_booking_tables(eng) -> None:
+    """availability/update reads reservation_nights (booking-owned). On a volume made without the booking
+    migrations, apply 04_bookings.sql (every statement is CREATE TABLE IF NOT EXISTS)."""
+    with eng.connect() as c:
+        if c.execute(text("SHOW TABLES LIKE 'reservation_nights'")).first():
+            return
+    sql = "\n".join(l for l in BOOKING_SQL.read_text().splitlines() if not l.lstrip().startswith("--"))
+    with eng.begin() as c:
+        for stmt in filter(str.strip, sql.split(";")):
+            c.execute(text(stmt))
+
 
 @pytest.fixture(scope="session")
 def engine():
@@ -143,12 +158,15 @@ def engine():
     except Exception as exc:  # noqa: BLE001
         pytest.skip(f"MySQL with the property schema is not reachable ({exc.__class__.__name__}); "
                     "run ./scripts/infra.sh up and scripts/load_property_seed.py")
+    _ensure_booking_tables(eng)
     yield eng
     # Test listings are hard-deleted, but their IDs advanced the counter: set it back to MAX(property_id) + 1
     # (241 on the plain seed) so the next real listing has no gap. MAX() comes from the remaining rows.
     with eng.begin() as c:
         nxt = c.execute(text("SELECT COALESCE(MAX(property_id), 0) + 1 FROM properties")).scalar()
         c.execute(text(f"ALTER TABLE properties AUTO_INCREMENT = {int(nxt)}"))
+        nxt = c.execute(text("SELECT COALESCE(MAX(availability_id), 0) + 1 FROM availability_blocks")).scalar()
+        c.execute(text(f"ALTER TABLE availability_blocks AUTO_INCREMENT = {int(nxt)}"))
 
 
 @pytest.fixture

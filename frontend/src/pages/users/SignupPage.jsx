@@ -1,29 +1,35 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import FormField, { ErrorBanner } from '../../components/FormField.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { getErrorInfo } from '../../services/api.js'
-import { guestApi, hostApi } from '../../services/users.js'
+import { getSignupError, guestApi, hostApi } from '../../services/users.js'
 import PreferencesFields, { emptyPrefs, prefsToApi } from './PreferencesFields.jsx'
 
-const blank = { first_name: '', last_name: '', name: '', email: '', password: '', phone: '', location: '', bio: ''}
+const blank = { first_name: '', last_name: '', name: '', email: '', phone: '', location: '', bio: ''}
 
 export default function SignupPage() {
   const { user, setSession } = useAuth()
   const navigate = useNavigate()
-  const [role, setRole] = useState('guest')
+  const [params] = useSearchParams()
+  const demoSetup = import.meta.env.DEV && params.get('setup') === 'local-demo' &&
+    ['127.0.0.1', 'localhost'].includes(window.location.hostname)
+  const nextHostPage = '/properties/host/new?local-demo=1'
+  const [role, setRole] = useState(demoSetup ? 'host' : 'guest')
   const [form, setForm] = useState(blank)
   const [prefs, setPrefs] = useState(emptyPrefs)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to="/users" replace />
+  if (user) return <Navigate to={demoSetup && user.role === 'host' ? nextHostPage : '/users'} replace />
 
   const set = (e) => setForm({ ...form, [e.target.name]: e.target.value })
   const fe = (k) => error?.fields?.[k]
 
   async function submit(e) {
     e.preventDefault()
+    const passwordInput = e.currentTarget.elements.namedItem('password')
+    const password = passwordInput.value
+    passwordInput.value = ''
     setBusy(true)
     setError(null)
     const phone = form.phone.trim() || undefined
@@ -31,26 +37,26 @@ export default function SignupPage() {
       if (role === 'guest') {
         const preferences = prefsToApi(prefs)
         const res = await guestApi.create({
-          first_name: form.first_name, last_name: form.last_name, email: form.email, password: form.password,
+          first_name: form.first_name, last_name: form.last_name, email: form.email, password,
           phone, location: form.location, bio: form.bio, ...(Object.keys(preferences).length ? { preferences } : {}),
         })
         const g = res.data.guest
         setSession(res.data.access_token, { id: g.guest_id, role: 'guest', name: `${g.first_name} ${g.last_name}`, email: g.email })
       } else {
-        const res = await hostApi.create({ name: form.name, email: form.email, password: form.password, phone })
+        const res = await hostApi.create({ name: form.name, email: form.email, password, phone })
         const h = res.data.host
         setSession(res.data.access_token, { id: h.host_id, role: 'host', name: h.name, email: form.email.trim().toLowerCase() })
       }
-      navigate('/users', { replace: true })
+      navigate(demoSetup && role === 'host' ? nextHostPage : '/users', { replace: true })
     } catch (err) {
-      setError(getErrorInfo(err))
+      setError(await getSignupError(err))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section className="card narrow">
+    <section className="card narrow sj-auth-panel">
       <h1>Create an account</h1>
       <form onSubmit={submit} className="form" noValidate>
         <div className="segmented" role="radiogroup" aria-label="Account type">
@@ -74,7 +80,7 @@ export default function SignupPage() {
         <FormField label="Email" name="email" type="email" required autoComplete="email"
           value={form.email} onChange={set} error={fe('email')} />
         <FormField label="Password" name="password" type="password" required autoComplete="new-password"
-          hint="At least 8 characters with a letter and a digit" value={form.password} onChange={set} error={fe('password')} />
+          hint="At least 8 characters with a letter and a digit" error={fe('password')} />
         <FormField label="Phone (optional)" name="phone" type="tel" placeholder="+14085550101" autoComplete="tel"
           hint="International format, starting with +" value={form.phone} onChange={set} error={fe('phone')} />
         {role === 'guest' && (

@@ -35,7 +35,7 @@ erDiagram
         datetime deleted_datetime "nullable"
     }
     HOSTS {
-        int host_id PK "AUTO_INCREMENT from 501"
+        int host_id PK "AUTO_INCREMENT from 10001"
         varchar name
         varchar email UK
         varchar password_hash "bcrypt"
@@ -134,3 +134,8 @@ A deleted guest keeps its row: `email = deleted+1001@deleted.invalid`, `phone = 
 | user-host-metrics | message.sent:m1 | 2026-11-28 01:47:32 |
 
 Exact ids depend on what already exists in your database; dates shown are examples.
+
+
+## Existing MySQL deployments
+
+Apply `database/mysql/08_host_id_floor.sql` after backing up the database and pausing host signups. The migration raises the next host ID to at least 10001 and preserves existing IDs. Review seed listings with older host IDs against the actual User records before exposing them as bookable. The migration does not infer ownership or reassign listings.

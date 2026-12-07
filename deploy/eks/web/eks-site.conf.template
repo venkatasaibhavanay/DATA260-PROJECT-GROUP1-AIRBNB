@@ -1,0 +1,52 @@
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+map $uri $backend {
+    default "";
+    ~^/api/v1/(auth|guests|hosts|users)/ user.staynest.svc.cluster.local:8101;
+    ~^/media/profiles/ user.staynest.svc.cluster.local:8101;
+    ~^/api/v1/properties/ property.staynest.svc.cluster.local:8111;
+    ~^/ws/properties/ property.staynest.svc.cluster.local:8111;
+    ~^/media/(properties|pool)/ property.staynest.svc.cluster.local:8111;
+    ~^/api/v1/bookings/ booking.staynest.svc.cluster.local:8121;
+    /ws/bookings booking.staynest.svc.cluster.local:8121;
+    ~^/api/v1/(threads|messages|reviews)/ messaging.staynest.svc.cluster.local:8131;
+    /api/v1/ws/messages messaging.staynest.svc.cluster.local:8131;
+    ~^/api/v1/ai/ ai.staynest.svc.cluster.local:8141;
+    ~^/api/v1/(analytics|events)/ analytics.staynest.svc.cluster.local:8151;
+}
+
+# Some websocket clients use query-string JWTs. Log the path without the query.
+log_format airbnb '$remote_addr $request_method $uri $status $body_bytes_sent $request_time';
+
+server {
+    listen 8080 default_server;
+    server_name _;
+    access_log /dev/stdout airbnb;
+    error_log /dev/stderr crit;
+    add_header X-Content-Type-Options nosniff always;
+    client_max_body_size 12m;
+    root /usr/share/nginx/html;
+
+    # Kubernetes DNS permits upstreams to be recreated without a proxy reload.
+    resolver ${KUBE_DNS} valid=15s ipv6=off;
+    location = /healthz { return 204; }
+
+    location ~ ^/(api|ws|media)(/|$) {
+        if ($backend = "") { return 404; }
+        proxy_pass http://$backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_buffering off;
+    }
+
+    location / { try_files $uri $uri/ /index.html; }
+}

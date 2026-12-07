@@ -158,6 +158,10 @@ class BookingService:
             prop = self._property(body.property_id, check_in=body.check_in, check_out=body.check_out)
             if prop is None or prop.status != "active":
                 raise AppError(404, "PROPERTY_NOT_FOUND", "Active property not found.")
+            if prop.host_can_accept_bookings is False:
+                raise AppError(409, "HOST_CANNOT_ACCEPT_BOOKINGS", "This listing does not have a host account that can accept reservations.")
+            if prop.host_can_accept_bookings is None:
+                raise AppError(503, "HOST_STATUS_UNAVAILABLE", "The host account could not be verified. Try again later.")
             if body.guest_count > prop.capacity:
                 raise AppError(422, "CAPACITY_EXCEEDED", "Guest count exceeds property capacity.")
 

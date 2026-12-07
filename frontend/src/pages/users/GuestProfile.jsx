@@ -68,37 +68,49 @@ export default function GuestProfile({ guestId }) {
   const p = profile.preferences || {}
 
   return (
-    <div className="stack">
-      <div className="profile-head">
-        <PhotoUpload url={profile.profile_photo_url} name={`${profile.first_name} ${profile.last_name}`}
-          onUploaded={(url) => setProfile({ ...profile, profile_photo_url: url })} />
-        <div>
-          <h2>{profile.first_name} {profile.last_name}</h2>
-          <p className="muted">Guest since {fmtDate(profile.profile_created_datetime)}</p>
-        </div>
-      </div>
+    <div className="stack stay-profile">
+      <div className="stay-profile-summary">
+        <section className="card profile-head">
+          <PhotoUpload url={profile.profile_photo_url} name={`${profile.first_name} ${profile.last_name}`}
+            onUploaded={(url) => setProfile({ ...profile, profile_photo_url: url })} />
+          <div>
+            <h2>{profile.first_name} {profile.last_name}</h2>
+            <p className="muted">Guest · Member since {fmtDate(profile.profile_created_datetime)}</p>
+          </div>
+        </section>
 
-      <div className="stats">
-        <div><strong>{profile.saved_properties_count}</strong><span>Saved properties</span></div>
-        <div><strong>{profile.booking_count}</strong><span>Bookings</span></div>
+        <div className="stats">
+          <div><strong>{profile.saved_properties_count}</strong><span>Saved properties</span></div>
+          <div><strong>{profile.booking_count}</strong><span>Bookings</span></div>
+        </div>
       </div>
 
       {saved && <div className="alert alert-ok">Profile updated.</div>}
 
       {!editing ? (
         <>
-          <dl className="details">
-            <dt>Email</dt><dd>{profile.email}</dd>
-            <dt>Phone</dt><dd>{profile.phone || '—'}</dd>
-            <dt>Location</dt><dd>{profile.location}</dd>
-            <dt>Bio</dt><dd>{profile.bio || '-'}</dd>
-            <dt>Preferred locations</dt><dd>{p.preferred_locations?.join(', ') || '—'}</dd>
-            <dt>Max budget</dt><dd>{p.budget_max ? `$${p.budget_max} / night` : '—'}</dd>
-            <dt>Amenities</dt><dd>{p.amenities?.map(label).join(', ') || '—'}</dd>
-            <dt>Property types</dt><dd>{p.property_types?.map(label).join(', ') || '—'}</dd>
-            <dt>Travel purpose</dt><dd>{p.travel_purpose || '—'}</dd>
-          </dl>
-          <div className="actions">
+          <div className="stay-profile-grid">
+            <section className="card stay-profile-card">
+              <h2>Personal information</h2>
+              <dl className="details">
+                <dt>Email</dt><dd>{profile.email}</dd>
+                <dt>Phone</dt><dd>{profile.phone || '—'}</dd>
+                <dt>Location</dt><dd>{profile.location}</dd>
+                <dt>Bio</dt><dd>{profile.bio || '—'}</dd>
+              </dl>
+            </section>
+            <section className="card stay-profile-card">
+              <h2>Travel preferences</h2>
+              <dl className="details">
+                <dt>Preferred locations</dt><dd>{p.preferred_locations?.join(', ') || '—'}</dd>
+                <dt>Max budget</dt><dd>{p.budget_max ? `$${p.budget_max} / night` : '—'}</dd>
+                <dt>Amenities</dt><dd>{p.amenities?.map(label).join(', ') || '—'}</dd>
+                <dt>Property types</dt><dd>{p.property_types?.map(label).join(', ') || '—'}</dd>
+                <dt>Travel purpose</dt><dd>{p.travel_purpose || '—'}</dd>
+              </dl>
+            </section>
+          </div>
+          <div className="actions stay-profile-actions">
             <button className="btn btn-primary" onClick={startEdit}>Edit profile</button>
             <button className="btn btn-danger" onClick={remove} disabled={busy}>Delete profile</button>
           </div>
@@ -106,17 +118,24 @@ export default function GuestProfile({ guestId }) {
         </>
       ) : (
         <form className="form" onSubmit={save} noValidate>
-          <div className="row">
-            <FormField label="First name" name="first_name" maxLength={60} value={form.first_name} onChange={set} error={fe('first_name')} />
-            <FormField label="Last name" name="last_name" maxLength={60} value={form.last_name} onChange={set} error={fe('last_name')} />
+          <div className="stay-profile-grid">
+            <section className="card stay-profile-card stack">
+              <h2>Personal information</h2>
+              <div className="row">
+                <FormField label="First name" name="first_name" maxLength={60} value={form.first_name} onChange={set} error={fe('first_name')} />
+                <FormField label="Last name" name="last_name" maxLength={60} value={form.last_name} onChange={set} error={fe('last_name')} />
+              </div>
+              <FormField label="Email" name="email" type="email" value={form.email} onChange={set} error={fe('email')} />
+              <FormField label="Phone" name="phone" type="tel" placeholder="+14085550101" value={form.phone} onChange={set} error={fe('phone')} />
+              <FormField label="Location" name="location" maxLength={120} value={form.location} onChange={set} error={fe('location')} />
+              <FormField label="Bio (optional)" error={fe('bio')}>
+                <textarea name="bio" rows={3} maxLength={500} value={form.bio} onChange={set} />
+              </FormField>
+            </section>
+            <section className="card stay-profile-card">
+              <PreferencesFields value={form.prefs} onChange={(prefs) => setForm({ ...form, prefs })} errors={error?.fields || {}} />
+            </section>
           </div>
-          <FormField label="Email" name="email" type="email" value={form.email} onChange={set} error={fe('email')} />
-          <FormField label="Phone" name="phone" type="tel" placeholder="+14085550101" value={form.phone} onChange={set} error={fe('phone')} />
-          <FormField label="Location" name="location" maxLength={120} value={form.location} onChange={set} error={fe('location')} />
-          <FormField label="Bio (optional)" error={fe('bio')}>
-            <textarea name="bio" rows={3} maxLength={500} value={form.bio} onChange={set} />
-          </FormField>
-          <PreferencesFields value={form.prefs} onChange={(prefs) => setForm({ ...form, prefs })} errors={error?.fields || {}} />
           <ErrorBanner info={error} />
           <div className="actions">
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>

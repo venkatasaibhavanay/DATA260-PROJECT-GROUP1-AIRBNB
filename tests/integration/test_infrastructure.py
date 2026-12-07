@@ -43,22 +43,29 @@ def test_kafka_topics_created():
 
 
 def test_kafka_publish_and_consume_envelope():
-    from kafka import KafkaConsumer
+    from kafka import KafkaConsumer, TopicPartition
 
     from shared.kafka import decode_event, new_event
     from shared.kafka.producer import EnvelopeProducer
 
     topic = "ai.requests"
-    env = new_event(topic, actor_id="selftest", entity_type="selftest", entity_id="g1-selftest")
-    consumer = KafkaConsumer(topic, bootstrap_servers=settings.kafka_bootstrap_servers,
-                             group_id=None, auto_offset_reset="latest",
-                             consumer_timeout_ms=10000)
-    consumer.poll(timeout_ms=2000)  # join + get assignment before producing
+    env = new_event(
+        topic, source_service="integration-selftest", actor_id="service:selftest",
+        entity_type="ai_task", entity_id="g1-selftest",
+    )
     producer = EnvelopeProducer(settings.kafka_bootstrap_servers)
+    consumer = KafkaConsumer(
+        bootstrap_servers=settings.kafka_bootstrap_servers,
+        group_id=None, consumer_timeout_ms=10000,
+    )
     try:
-        producer.publish(topic, env)
-        received = [decode_event(m.value) for m in consumer]
+        metadata = producer.publish(topic, env, key=env.trace_id)
+        partition = TopicPartition(metadata.topic, metadata.partition)
+        consumer.assign([partition])
+        consumer.seek(partition, metadata.offset)
+        record = next(iter(consumer), None)
+        assert record is not None and record.offset == metadata.offset
+        assert decode_event(record.value).trace_id == env.trace_id
     finally:
-        producer.close()
         consumer.close()
-    assert any(e.trace_id == env.trace_id for e in received)
+        producer.close()

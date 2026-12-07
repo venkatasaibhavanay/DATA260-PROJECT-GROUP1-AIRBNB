@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "eks:AccessKubernetesApi",
+        "eks:ListFargateProfiles",
+        "eks:ListUpdates",
+        "eks:ListIdentityProviderConfigs"
+      ],
+      "Resource": "arn:aws:eks:us-east-1:ACCOUNT_ID:cluster/staynest-eks"
+    }
+  ]
+}

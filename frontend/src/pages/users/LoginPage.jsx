@@ -31,7 +31,7 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="card narrow">
+    <section className="card narrow sj-auth-panel">
       <h1>Sign in</h1>
       <form onSubmit={submit} className="form">
         <div className="segmented" role="radiogroup" aria-label="Account type">

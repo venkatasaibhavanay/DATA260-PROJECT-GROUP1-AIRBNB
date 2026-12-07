@@ -86,6 +86,7 @@ def host_view(h: Host, *, private: bool) -> dict:
     out = {
         "host_id": h.host_id, "name": h.name, "profile_photo_url": h.profile_photo_url,
         "verification_status": h.verification_status,
+        "can_accept_bookings": h.status == "active" and h.access_level != "suspended",
         "response_rate": None if h.response_rate is None else f"{Decimal(h.response_rate):.2f}",
         "response_time_minutes": h.response_time_minutes, "host_since": h.host_since,
     }

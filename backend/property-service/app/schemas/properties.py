@@ -18,6 +18,7 @@ class GetPropertyIn(StrictModel):
 
 
 class HostSummary(BaseModel):
+    can_accept_bookings: Optional[bool] = None
     host_id: int = Field(examples=[501])
     name: Optional[str] = Field(default=None, examples=["Daniel Ortiz"],
                                 description="null when user-service is unavailable")

@@ -50,12 +50,16 @@ class HostDirectory:
         try:
             r = httpx.post(f"{settings.user_service_url.rstrip('/')}/api/v1/hosts/get",
                            json={"host_id": host_id}, headers=headers, timeout=settings.user_service_timeout_s)
+            if r.status_code == 404 and r.json().get("error", {}).get("code") == "HOST_NOT_FOUND":
+                return {"host_id": host_id, "name": None, "verification_status": None,
+                        "can_accept_bookings": False}
             if r.status_code != 200:
                 logger.warning("host_lookup_failed host_id=%s status=%s", host_id, r.status_code)
                 return None
             data = r.json()["data"]
             return {"host_id": host_id, "name": data.get("name"),
-                    "verification_status": data.get("verification_status")}
+                    "verification_status": data.get("verification_status"),
+                    "can_accept_bookings": data.get("can_accept_bookings")}
         except Exception as exc:  # noqa: BLE001 - user-service unavailable
             logger.warning("host_lookup_unavailable host_id=%s error=%s", host_id, exc)
             return None
