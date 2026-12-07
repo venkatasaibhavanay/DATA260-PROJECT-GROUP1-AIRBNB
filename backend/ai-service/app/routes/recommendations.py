@@ -17,6 +17,7 @@ from app.schemas.recommendations import (
     RecommendationDecision,
     RecommendationRequest,
     RecommendationStatus,
+    ReviewMode,
 )
 from shared.auth import CurrentUser, require_role
 from shared.auth.jwt_auth import ws_user_from_token
@@ -79,6 +80,8 @@ def task_status(task: dict, *, reviewer: bool) -> dict:
         "status": state.value,
         "authorized": task["authorized"],
         "proposal": proposal,
+        "review_mode": task.get("review_mode", ReviewMode.MANUAL.value),
+        "authorization_source": "automatic" if task.get("automatic_result") else None,
         "decision": None,
     }
     if decision and (
@@ -109,6 +112,24 @@ def submit_request(
     user: Guest,
     store: Store,
 ):
+    return enqueue_request(body, request, user, store, ReviewMode.AUTOMATIC)
+
+
+@router.post(
+    "/review-requests",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=Envelope[RecommendationAccepted],
+)
+def submit_review_request(
+    body: RecommendationRequest,
+    request: Request,
+    user: Reviewer,
+    store: Store,
+):
+    return enqueue_request(body, request, user, store, ReviewMode.MANUAL)
+
+
+def enqueue_request(body, request, user, store, mode):
     task_id = uuid4()
     trace_id = get_trace_id(request)
     if len(trace_id) > 128:
@@ -125,7 +146,7 @@ def submit_request(
     )
 
     # The worker needs the MongoDB task as soon as Kafka delivers the message.
-    store.create_task(task_id, trace_id, user.actor_id, body)
+    store.create_task(task_id, trace_id, user.actor_id, body, review_mode=mode)
     publish(event)
     return ok(RecommendationAccepted(task_id=task_id), request)
 
@@ -157,6 +178,8 @@ def review_proposal(
     store: Store,
 ):
     task = find_task(store, task_id)
+    if task.get("review_mode") == ReviewMode.AUTOMATIC.value:
+        raise AppError(409, "AI_PROPOSAL_NOT_PENDING", "This request does not use human review.")
     payload = body.model_dump(mode="json")
 
     if body.edited_property_id:
@@ -238,7 +261,7 @@ async def stream_debate(websocket: WebSocket, task_id: UUID):
 
             data = task_status(task, reviewer=user.role == "admin")
             data.update(
-                can_review=user.role == "admin",
+                can_review=(user.role == "admin" and data["review_mode"] == ReviewMode.MANUAL.value),
                 phase=task.get("phase", task["status"]),
                 plan=task.get("plan"),
                 transitions=task.get("transitions", []),

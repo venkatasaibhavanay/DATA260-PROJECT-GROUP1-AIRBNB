@@ -3,7 +3,7 @@
 **Owner:** Angela Wai
 **Port:** 8141 (env `AI_SERVICE_PORT`)
 **Swagger:** http://localhost:8141/docs
-**Dependencies:** mongodb, redis, kafka
+**Dependencies:** MongoDB, Redis, Kafka, and MySQL for live guest inventory
 
 Agentic AI workflows and recommendations coordinated through Kafka.
 
@@ -19,18 +19,42 @@ Agentic AI workflows and recommendations coordinated through Kafka.
 ./scripts/run-tests.sh ai-service
 ```
 
+## Guest and reviewer workflows
+
+Guests submit to `POST /api/v1/ai/requests`. The worker reads live property
+inventory and runs the debate, ranking, and reflection checks. MongoDB records
+the approved status, authorization, and proposal in one guarded update. A
+successful guest task publishes an `ai.results` event with
+`authorization_source: automatic`, using a stable event ID and idempotency
+key across retries. It never publishes an `ai.decisions` event for automatic
+authorization.
+
+Admins can explicitly start a human-reviewed task with
+`POST /api/v1/ai/review-requests`. This flow can use the configured benchmark
+pool. Approval, revision, and rejection still require an admin decision.
+Guest and admin requests share the existing read endpoint and keep its
+ownership and role checks.
+
+Existing tasks without a review mode keep their original behavior. Leave old
+pending proposals for an authorized reviewer, or let guests submit a new
+request. Existing saved results and decisions need no data migration. For a
+rolling deployment, update the worker and verify it is running the new image
+before sending new guest requests to the updated API. Then release the frontend.
+Both AWS configurations already route the new admin path through the AI
+service and supply MySQL access to the worker.
+
 ## Recommendation cache
 
 The cache is off by default. Run the AI worker with
 `AI_RECOMMENDATION_CACHE_ENABLED=true` to enable it. The default TTL is 300 seconds
 and can be overridden with `AI_RECOMMENDATION_CACHE_TTL_SECONDS`.
 
-Submit the same guest requirements twice, waiting for the first task to reach
-`pending_review` before submitting the second one. Verify the first result has
-`cache_status: miss` and a debate transcript. The second should have
-`cache_status: hit`, a fresh task and trace ID, and `authorized: false`. Its
-`cache_source_trace_id` identifies the original debate for auditing. Approval
-still applies to the new proposal separately.
+Submit the same guest requirements twice, waiting for the first task to settle
+before submitting the second. A valid first result has `cache_status: miss` and
+a debate transcript. The second should have `cache_status: hit`, a fresh task
+and trace ID, and its own automatic authorization. The `cache_source_trace_id`
+identifies the source debate. Older cache entries without reflection evidence
+are treated as misses for automatic guest requests.
 
 Changing the request or candidate snapshot should produce a miss. An unavailable
 Redis falls back to normal processing and logs a cache warning. A miss marker

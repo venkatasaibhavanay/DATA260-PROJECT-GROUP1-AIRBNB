@@ -10,7 +10,7 @@ const PATH = '/api/v1/ai/requests'
 const stopped = new Set(['failed', 'timed_out', 'needs_clarification', 'no_match', 'approved', 'rejected'])
 const labels = {
   queued: 'Looking for stays that fit your preferences…',
-  pending_review: 'A possible match is awaiting review.',
+  pending_review: 'This earlier request is awaiting review. Start a new search for an automatic result.',
   approved: 'Your recommendation is ready.',
   rejected: 'The suggested stay was not approved.',
   no_match: 'No stays matched this search. Try a different budget or location.',
@@ -45,10 +45,12 @@ export default function GuestConcierge() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [windowUsed, setWindowUsed] = useState(null)
+  const [pollFailed, setPollFailed] = useState(false)
 
   useEffect(() => {
     if (!taskId) return
     const controller = new AbortController()
+    setPollFailed(false)
     let timer
     async function update() {
       try {
@@ -61,6 +63,7 @@ export default function GuestConcierge() {
         if (controller.signal.aborted) return
         setError(getErrorInfo(failure))
         if (!failure.response || failure.response.status >= 500) timer = window.setTimeout(update, 6500)
+        else setPollFailed(true)
       }
     }
     update()
@@ -74,13 +77,18 @@ export default function GuestConcierge() {
     const start = fields.get('check_in')
     const end = fields.get('check_out')
     setError(null)
-    if (!text || Boolean(start) !== Boolean(end) || (start && end <= start)) {
+    if (!text || Boolean(start) !== Boolean(end)) {
       setError({ message: 'Describe your stay and enter both dates in order, or leave both dates blank.' })
+      return
+    }
+    if (start && (start < todayKey() || end <= start)) {
+      setError({ message: 'Choose a check-in date today or later and a check-out date after check-in.' })
       return
     }
     const dates = { check_in: start || addDays(todayKey(), 7), check_out: end || addDays(todayKey(), 9) }
     setParams({}, { replace: true })
     setTask(null)
+    setPollFailed(false)
     setWindowUsed(null)
     setBusy(true)
     try {
@@ -95,14 +103,20 @@ export default function GuestConcierge() {
     }
   }
 
+  const searching = busy || (task?.status === 'queued' && !pollFailed)
+  const unauthorizedResult = task?.status === 'approved' && task.authorized !== true
+  const retry = pollFailed || unauthorizedResult || ['failed', 'timed_out', 'rejected'].includes(task?.status)
   const proposal = task?.proposal?.payload
-  const suggestedId = task?.status === 'approved' && task.authorized
+  const suggestedId = task?.status === 'approved' && task.authorized === true
     ? task.decision?.edited_property_id || proposal?.recommended_property : null
   const listing = /^[1-9]\d*$/.test(String(suggestedId)) ? suggestedId : null
+  const statusMessage = pollFailed || unauthorizedResult
+    ? 'This search could not be retrieved.'
+    : labels[task?.status] || 'Checking your search…'
   return <section className="card sj-journey-panel">
     <h1>Find your perfect stay</h1>
     <p className="muted">Tell us where you’re going, who’s coming, and what matters most.</p>
-    <form className="form" onSubmit={search}>
+    <form className="form" noValidate onSubmit={search}>
       <FormField label="Describe your ideal stay" hint="Include a city, number of guests, a nightly budget, and any must-have amenities.">
         <textarea name="text" rows={4} placeholder="A stay in San Jose for two people, under $250 per night, with parking."
           required maxLength={2000} />
@@ -112,14 +126,14 @@ export default function GuestConcierge() {
         <FormField label="Check-out (optional)" name="check_out" type="date" min={todayKey()} />
       </div>
       <p className="field-hint">Leave both dates blank to search for a two-night stay starting one week from today.</p>
-      <div className="actions"><button className="btn btn-primary" disabled={busy || task?.status === 'queued'}>
-        {busy || task?.status === 'queued' ? 'Finding stays…' : 'Find my stay'}
+      <div className="actions"><button className="btn btn-primary" disabled={searching}>
+        {searching ? 'Finding stays…' : retry ? 'Try again' : 'Find my stay'}
       </button></div>
     </form>
     <ErrorBanner info={error && { message: error.message }} />
     {taskId && <section className="stack stay-ai-results">
       <h2>Recommendations</h2>
-      <p role="status">{labels[task?.status] || 'Checking your search…'}</p>
+      <p role="status">{statusMessage}</p>
       {windowUsed && <p className="muted">Search dates: {windowUsed.check_in} to {windowUsed.check_out}</p>}
       {listing && <ResultCard key={listing} id={listing} />}
       {proposal?.explanation && (listing || ['no_match', 'needs_clarification'].includes(task.status)) && <p>{proposal.explanation}</p>}

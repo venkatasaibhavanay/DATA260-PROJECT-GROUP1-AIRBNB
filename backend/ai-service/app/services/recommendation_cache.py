@@ -5,7 +5,7 @@ import logging
 from redis import Redis
 from redis.exceptions import RedisError
 from decimal import Decimal
-from app.schemas.recommendations import GuestRequirements
+from app.schemas.recommendations import GuestRequirements, reflection_passed
 
 
 def _decimal_key(value: Decimal | None) -> str | None:
@@ -75,7 +75,16 @@ def _reusable_proposal(payload: dict) -> dict | None:
     ):
         return None
 
+    reflection = payload.get("reflection")
+    certification = (
+        {"reflection": {
+            "decision": "keep", "checks": reflection["checks"],
+            "property_id": reflection["property_id"],
+        }}
+        if reflection_passed(reflection) and reflection.get("property_id") == property_id else {}
+    )
     return {
+        **certification,
         **{field: payload[field] for field in PROPOSAL_FIELDS if field in payload},
         "status": "pending_review",
         "authorized": False,
