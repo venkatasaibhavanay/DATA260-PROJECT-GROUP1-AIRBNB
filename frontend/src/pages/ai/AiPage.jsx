@@ -1,10 +1,12 @@
+import GuestConcierge from './GuestConcierge.jsx'
+import StaySelect from '../../components/StaySelect.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import FormField, { ErrorBanner } from '../../components/FormField.jsx'
 import ServiceStatus from '../../components/ServiceStatus.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { API_URLS, api, getErrorInfo, getToken } from '../../services/api.js'
+import { api, getErrorInfo } from '../../services/api.js'
 
 const AI_PATH = '/api/v1/ai'
 const textareaStyle = {
@@ -25,12 +27,12 @@ export default function AiPage() {
 
   if (!user) {
     return (
-      <section className="card">
-        <h1>Recommendations</h1>
+      <section className="card sj-journey-panel">
+        <h1>Find your perfect stay</h1>
         <p>
-          <Link to="/login" state={{ from: location.pathname }}>Sign in</Link>
-          {' '}to use recommendations.
+          Sign in to get recommendations for your stay.
         </p>
+        <Link className="btn btn-primary" to="/login" state={{ from: location.pathname }}>Sign in</Link>
       </section>
     )
   }
@@ -38,6 +40,8 @@ export default function AiPage() {
   if (user.role !== 'guest' && user.role !== 'admin') {
     return <p>Recommendations are available to guests and admin reviewers.</p>
   }
+
+  if (user.role === 'guest') return <GuestConcierge key={user.id} />
 
   // Clear the displayed task when a different account signs in.
   return <RecommendationPanel key={`${user.role}:${user.id}`} role={user.role} />
@@ -53,32 +57,21 @@ function RecommendationPanel({ role }) {
   useEffect(() => {
     if (!subscription) return
 
-    const token = getToken()
-    if (!token || !API_URLS.ai) {
-      setError('Sign in again or check VITE_AI_API_URL.')
-      return
-    }
-
-    const url = new URL(
-      `${AI_PATH}/tasks/${encodeURIComponent(subscription.taskId)}/stream`,
-      API_URLS.ai,
-    )
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-    url.searchParams.set('token', token)
-
-    const socket = new WebSocket(url)
-    socket.onmessage = (event) => setTask(JSON.parse(event.data))
-    socket.onclose = (event) => {
-      if (event.code !== 1000) {
-        setError('The stream closed. Check your sign-in and task access, then reopen the task.')
+    const controller = new AbortController()
+    let timer
+    async function update() {
+      try {
+        const { data } = await api.ai.get(`${AI_PATH}/requests/${encodeURIComponent(subscription.taskId)}`,
+          { signal: controller.signal })
+        if (controller.signal.aborted) return
+        setTask(data)
+        if (data.status === 'queued' || data.status === 'pending_review') timer = window.setTimeout(update, 2000)
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(getErrorInfo(failure).message)
       }
     }
-
-    return () => {
-      socket.onmessage = null
-      socket.onclose = null
-      socket.close()
-    }
+    update()
+    return () => { controller.abort(); window.clearTimeout(timer) }
   }, [subscription])
 
   function openTask(id) {
@@ -123,11 +116,10 @@ function RecommendationPanel({ role }) {
   }
 
   const proposal = task?.proposal?.payload
-  const canReview = role === 'admin' && task?.can_review &&
-    task.status === 'pending_review' && Boolean(proposal)
+  const canReview = role === 'admin' && task?.status === 'pending_review' && Boolean(proposal)
 
   return (
-    <section className="card">
+    <section className="card sj-journey-panel">
       <h1>Recommendations</h1>
       <ServiceStatus serviceKey="ai" />
 
@@ -165,7 +157,7 @@ function RecommendationPanel({ role }) {
       {task && (
         <>
           <h2>Debate timeline</h2>
-          <p role="status">Status: {task.status} · Phase: {task.phase}</p>
+          <p role="status">Status: {task.status}</p>
           <p>Task ID: {task.task_id}</p>
           <p>Trace ID: {task.trace_id}</p>
 
@@ -178,7 +170,7 @@ function RecommendationPanel({ role }) {
           )}
 
           <ol aria-label="Agent messages">
-            {task.messages.map(({ event_id, event_type, payload }) => (
+            {(task.messages || []).map(({ event_id, event_type, payload }) => (
               <li key={event_id}>
                 <strong>{payload.agent_id} · {event_type}</strong>
                 {payload.ranked_properties && (
@@ -297,19 +289,19 @@ function ReviewForm({ proposal, busy, onSubmit }) {
   return (
     <form className="form" onSubmit={submit}>
       <FormField label="Decision">
-        <select value={action} onChange={(event) => setAction(event.target.value)}>
+        <StaySelect aria-label="Review decision" value={action} onChange={(event) => setAction(event.target.value)}>
           <option value="approved">Approve as proposed</option>
           {alternatives.length > 0 && <option value="edited">Approve with an alternate</option>}
           <option value="rejected">Reject</option>
-        </select>
+        </StaySelect>
       </FormField>
 
       {action === 'edited' && (
         <FormField label="Alternate property">
-          <select required value={alternate} onChange={(event) => setAlternate(event.target.value)}>
+          <StaySelect aria-label="Alternate property" required value={alternate} onChange={(event) => setAlternate(event.target.value)}>
             <option value="">Select a property</option>
             {alternatives.map((id) => <option value={id} key={id}>{id}</option>)}
-          </select>
+          </StaySelect>
         </FormField>
       )}
 

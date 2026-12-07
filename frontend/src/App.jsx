@@ -7,6 +7,7 @@ import LoginPage from './pages/users/LoginPage.jsx'
 import SignupPage from './pages/users/SignupPage.jsx'
 import PropertiesPage from './pages/properties/PropertiesPage.jsx'
 import PropertyDetailPage from './pages/properties/PropertyDetailPage.jsx'
+import PropertyPreview from './pages/properties/PropertyPreview.jsx'
 import SavedPage from './pages/properties/SavedPage.jsx'
 import HostListingsPage from './pages/properties/HostListingsPage.jsx'
 import ListingFormPage from './pages/properties/ListingFormPage.jsx'
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/properties/host/:id/edit" element={<ListingFormPage />} />
           <Route path="/properties/host/:id/availability" element={<AvailabilityManagerPage />} />
           <Route path="/properties/:id" element={<PropertyDetailPage />} />
+          <Route path="/properties/preview/:id" element={<PropertyPreview />} />
           <Route path="/bookings" element={<BookingsPage />} />
           <Route path="/messaging-reviews" element={<MessagingReviewsPage />} />
           <Route path="/ai" element={<AiPage />} />

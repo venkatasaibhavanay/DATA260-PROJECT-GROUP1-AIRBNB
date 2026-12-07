@@ -70,12 +70,10 @@ def shared_detail(p: Property) -> dict:
         "version": p.version,
         "created_datetime": utc_z(p.created_datetime),
         "photos": [{"position": ph.position, "url": ph.url} for ph in sorted(p.photos, key=lambda x: x.position)],
-        "host": None,  # filled from user-service; cached only when the lookup succeeded
     }
 
 
-def load_shared_detail(db: Session, cache: PropertyCache, hosts: HostDirectory, property_id: int,
-                       trace_id: Optional[str] = None) -> tuple[dict, str]:
+def load_shared_detail(db: Session, cache: PropertyCache, property_id: int) -> tuple[dict, str]:
     """(shared detail, X-Cache value). Raises 404 when the listing does not exist or is deleted."""
     key = detail_key(property_id)
     try:
@@ -93,11 +91,6 @@ def load_shared_detail(db: Session, cache: PropertyCache, hosts: HostDirectory, 
     elif shared["status"] == "deleted":
         raise property_not_found()
 
-    if shared.get("host") is None:
-        found = hosts.lookup(shared["host_id"], trace_id=trace_id)
-        if found is not None:
-            shared["host"], dirty = found, True
-
     if dirty and cache_status != BYPASS:
         safe(cache.set_json_if_unchanged, key, shared, settings.detail_cache_ttl_s, property_id, counter)
     return shared, cache_status
@@ -114,7 +107,7 @@ def price_estimate(nightly_price: str, cleaning_fee: str, check_in: date, check_
 def get_detail(db: Session, cache: PropertyCache, hosts: HostDirectory, user: CurrentUser, property_id: int,
                check_in: Optional[date], check_out: Optional[date], trace_id: Optional[str] = None) -> tuple[dict, str]:
     validate_stay(check_in, check_out)
-    shared, cache_status = load_shared_detail(db, cache, hosts, property_id, trace_id)
+    shared, cache_status = load_shared_detail(db, cache, property_id)
     host_id = shared["host_id"]
     owner = is_owner(user, host_id)
     if shared["status"] in HIDDEN_STATUSES and not owner:
@@ -127,7 +120,10 @@ def get_detail(db: Session, cache: PropertyCache, hosts: HostDirectory, user: Cu
 
     out = {k: v for k, v in shared.items() if k not in ("host_id", "address", "host", "photos")}
     out["address"] = address
-    out["host"] = shared["host"] or {"host_id": host_id, "name": None, "verification_status": None}
+    # Read current account eligibility even on a listing-cache hit.
+    out["host"] = hosts.lookup(host_id, trace_id=trace_id) or {
+        "host_id": host_id, "name": None, "verification_status": None, "can_accept_bookings": None,
+    }
     out["is_saved"] = guest_id is not None and repo.is_saved(db, guest_id, property_id)
     if check_in is not None and check_out is not None:
         out["available_for_dates"] = not repo.has_overlapping_block(db, property_id, check_in, check_out)

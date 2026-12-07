@@ -78,7 +78,7 @@ function BookingWorkspace({ token, role }) {
   return <div className="booking-shell"><div className="bk-frame">
     <header className="bk-header">
       <button type="button" className="bk-brand" onClick={() => navigate('stay')}>
-        <span aria-hidden="true">◈</span> Stillpoint
+        <span aria-hidden="true">◈</span> StayNest
       </button>
       <nav aria-label="Booking navigation">
         <button type="button" aria-current={view === 'stay' ? 'page' : undefined}
@@ -100,7 +100,8 @@ function BookingWorkspace({ token, role }) {
       </div>
     </section> : <>
       {view === 'stay' && (demo ? <PropertyStay key="demo" listing={previewProperty()} demo role={role} onAccepted={onAccepted} />
-        : result.data ? <PropertyStay key={propertyId} listing={result.data} role={role} token={token} onAccepted={onAccepted} />
+        : result.data ? <PropertyStay key={propertyId} listing={result.data} role={role} token={token} onAccepted={onAccepted}
+            initialSelection={{ checkIn: params.get('check_in'), checkOut: params.get('check_out'), guests: Number(params.get('guests')) }} />
           : result.loading ? <Notice>Loading property details…</Notice> : <>
             {result.error && <Notice error>{result.error}</Notice>}
             <StaySearch onSearch={(id) => navigate('stay', { property_id: id })}

@@ -36,10 +36,11 @@ class FakeProperty:
         self.price = "175.00"
         self.missing = False
         self.unavailable = False
+        self.host_eligible = True
 
     def payload(self):
         return {
-            "property_id": self.property_id, "host": {"host_id": self.host_id},
+            "property_id": self.property_id, "host": {"host_id": self.host_id, "can_accept_bookings": self.host_eligible},
             "title": "Downtown San Jose", "capacity": 4, "status": self.status,
             "nightly_price": self.price, "cleaning_fee": "60.00", "currency": "USD",
         }
@@ -304,6 +305,7 @@ def test_request_date_range(scenario, start, end):
 @mysql
 @pytest.mark.parametrize(("mode", "status", "code"), [
     ("missing", 404, "PROPERTY_NOT_FOUND"), ("inactive", 404, "PROPERTY_NOT_FOUND"),
+    ("missing_host", 409, "HOST_CANNOT_ACCEPT_BOOKINGS"), ("unverified_host", 503, "HOST_STATUS_UNAVAILABLE"),
     ("capacity", 422, "CAPACITY_EXCEEDED"), ("unavailable", 503, "PROPERTY_SERVICE_UNAVAILABLE"),
 ])
 def test_request_property_validation(scenario, mode, status, code):
@@ -311,6 +313,8 @@ def test_request_property_validation(scenario, mode, status, code):
     scenario.property.unavailable = mode == "unavailable"
     if mode == "inactive":
         scenario.property.status = "inactive"
+    if mode in {"missing_host", "unverified_host"}:
+        scenario.property.host_eligible = False if mode == "missing_host" else None
     body = booking_body(scenario.property_id)
     if mode == "capacity":
         body["guest_count"] = 5

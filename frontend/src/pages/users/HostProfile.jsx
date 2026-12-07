@@ -1,3 +1,4 @@
+import StaySelect from '../../components/StaySelect.jsx'
 import { useEffect, useState } from 'react'
 import FormField, { ErrorBanner } from '../../components/FormField.jsx'
 import { getErrorInfo } from '../../services/api.js'
@@ -52,51 +53,64 @@ export default function HostProfile({ hostId, editable = true, asAdmin = false }
       : `${(profile.response_time_minutes / 60).toFixed(1)} h`
 
   return (
-    <div className="stack">
-      <div className="profile-head">
-        {editable && !asAdmin
-          ? <PhotoUpload url={profile.profile_photo_url} name={profile.name}
-              onUploaded={(url) => setProfile({ ...profile, profile_photo_url: url })} />
-          : null}
-        <div>
-          <h2>{profile.name} <span className={`badge badge-${profile.verification_status}`}>{profile.verification_status}</span></h2>
-          <p className="muted">Host since {profile.host_since}</p>
-        </div>
-      </div>
+    <div className="stack stay-profile">
+      <div className="stay-profile-summary">
+        <section className="card profile-head">
+          {editable && !asAdmin
+            ? <PhotoUpload url={profile.profile_photo_url} name={profile.name}
+                onUploaded={(url) => setProfile({ ...profile, profile_photo_url: url })} />
+            : null}
+          <div>
+            <h2>{profile.name} <span className={`badge badge-${profile.verification_status}`}>{profile.verification_status}</span></h2>
+            <p className="muted">Host · Member since {profile.host_since}</p>
+          </div>
+        </section>
 
-      <div className="stats">
-        <div><strong>{rate}</strong><span>Response rate (30 days)</span></div>
-        <div><strong>{time}</strong><span>Median response time</span></div>
+        <div className="stats">
+          <div><strong>{rate}</strong><span>Response rate (30 days)</span></div>
+          <div><strong>{time}</strong><span>Median response time</span></div>
+        </div>
       </div>
 
       {saved && <div className="alert alert-ok">Profile updated.</div>}
 
       {!editing ? (
         <>
-          <dl className="details">
-            <dt>Email</dt><dd>{profile.email || '—'}</dd>
-            <dt>Phone</dt><dd>{profile.phone || '—'}</dd>
-            <dt>Access level</dt><dd>{profile.access_level || '—'}</dd>
-          </dl>
+          <div className="stay-profile-grid">
+            <section className="card stay-profile-card">
+              <h2>Personal information</h2>
+              <dl className="details">
+                <dt>Email</dt><dd>{profile.email || '—'}</dd>
+                <dt>Phone</dt><dd>{profile.phone || '—'}</dd>
+              </dl>
+            </section>
+            <section className="card stay-profile-card">
+              <h2>Hosting account</h2>
+              <dl className="details">
+                <dt>Access level</dt><dd>{profile.access_level || '—'}</dd>
+                <dt>Verification</dt><dd>{profile.verification_status || '—'}</dd>
+              </dl>
+            </section>
+          </div>
           {editable && <div className="actions"><button className="btn btn-primary" onClick={startEdit}>Edit profile</button></div>}
           <ErrorBanner info={error} />
         </>
       ) : (
-        <form className="form" onSubmit={save} noValidate>
+        <form className="card stay-profile-card form" onSubmit={save} noValidate>
           <FormField label="Name" name="name" maxLength={120} value={form.name} onChange={set} error={fe('name')} />
           <FormField label="Email" name="email" type="email" value={form.email} onChange={set} error={fe('email')} />
           <FormField label="Phone" name="phone" type="tel" placeholder="+14085550101" value={form.phone} onChange={set} error={fe('phone')} />
           {asAdmin && (
             <div className="row">
               <FormField label="Verification" error={fe('verification_status')}>
-                <select name="verification_status" value={form.verification_status} onChange={set}>
+                <StaySelect aria-label="Verification" name="verification_status" value={form.verification_status} onChange={set}>
                   {['unverified', 'pending', 'verified'].map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </StaySelect>
               </FormField>
               <FormField label="Access level" error={fe('access_level')}>
-                <select name="access_level" value={form.access_level} onChange={set}>
+                <StaySelect aria-label="Access level" name="access_level" value={form.access_level} onChange={set}>
                   {['standard', 'superhost', 'suspended'].map((v) => <option key={v}>{v}</option>)}
-                </select>
+                </StaySelect>
               </FormField>
             </div>
           )}

@@ -1,7 +1,11 @@
-import { useRef, useState } from 'react'
+import { hostApi } from '../../services/users.js'
+import { listingTitle } from '../../services/listingTitle.js'
+import { Link } from 'react-router-dom'
+import StaySelect from '../../components/StaySelect.jsx'
+import { useEffect, useRef, useState } from 'react'
 import { newIdempotencyKey } from '../../services/api.js'
 import { booking, bookingError, property, propertyImages } from './bookingClient.js'
-import { createActionKey, dateLabel, displayMoney, eligibleToCancel, statusLabel } from './bookingDomain.js'
+import { createActionKey, dateLabel, displayMoney, eligibleToCancel, statusLabel, todayKey } from './bookingDomain.js'
 import { Modal, Notice, Pager, PriceBreakdown, StatusBadge } from './BookingComponents.jsx'
 import { useBookingQuery } from './bookingHooks.js'
 
@@ -67,7 +71,7 @@ function ReservationCard({ item, host, onDetails, onAction }) {
     <div className="bk-trip-top">
       {photo && <img className="bk-trip-photo" src={photo.src} alt="" loading="lazy" />}
       <div>
-        <h3>{host ? item.guest_name || `Guest ${item.guest_id}` : item.property?.title || `Property ${item.property?.property_id}`}</h3>
+        <h3>{host ? item.guest_name || `Guest ${item.guest_id}` : listingTitle(item.property?.title) || 'Your stay'}</h3>
         <p><DateSpan item={item} />{host && ` · ${item.guest_count} guests`}</p>
       </div>
       <StatusBadge status={item.status} />
@@ -90,7 +94,13 @@ function BookingList({ result, empty, host, onPage, onDetails, onAction }) {
   return <>
     {result.error && <Notice error>{result.error}</Notice>}
     {result.loading && !result.data && <Notice>Loading reservations…</Notice>}
-    {result.data?.items.length === 0 && <div className="bk-empty"><h2>{empty}</h2></div>}
+    {result.data?.items.length === 0 && <div className="bk-empty">
+      {host ? <h2>{empty}</h2> : <div className="stay-empty">
+        <span aria-hidden="true">◇</span><h2>{empty}</h2>
+        <p className="muted">Your reservations will appear here once you plan a stay.</p>
+        <Link className="btn btn-primary" to="/properties">Explore stays</Link>
+      </div>}
+    </div>}
     <div className="bk-trip-list">{result.data?.items.map((item) => <ReservationCard key={item.reservation_id}
       item={item} host={host} onDetails={onDetails} onAction={onAction} />)}</div>
     <Pager data={result.data} onPage={onPage} />
@@ -131,13 +141,13 @@ export function HostDashboard({ revision, onDetails, onAction, propertyId, onPro
   return <section className="bk-workspace">
     <div className="bk-workspace-heading"><h1>Host reservations</h1><p>Review requests and manage stays at your properties.</p></div>
     <div className="bk-card bk-host-picker">
-      {listed.length > 0 ? <label className="bk-field">Your properties
-        <select value={propertyId || ''} onChange={(event) => choose(event.target.value)}>
+      {listed.length > 0 ? <div className="bk-field">Your properties
+        <StaySelect aria-label="Your properties" value={propertyId || ''} onChange={(event) => choose(event.target.value)}>
           <option value="">Select a property</option>
           {selectedUnlisted && <option value={propertyId}>Property {propertyId}</option>}
-          {listed.map((item) => <option key={item.property_id} value={item.property_id}>{item.title}</option>)}
-        </select>
-      </label> : <form onSubmit={(event) => { event.preventDefault(); choose(input) }}>
+          {listed.map((item) => <option key={item.property_id} value={item.property_id}>{listingTitle(item.title)}</option>)}
+        </StaySelect>
+      </div> : <form onSubmit={(event) => { event.preventDefault(); choose(input) }}>
         <label className="bk-field">Property ID
           <input type="number" min="1" step="1" required value={input} onChange={(event) => setInput(event.target.value)} />
         </label><button type="submit">View reservations</button>
@@ -162,6 +172,32 @@ function timestamp(value) {
   }).format(date)
 }
 
+function ReservationHost({ hostId }) {
+  const [state, setState] = useState(null)
+  useEffect(() => {
+    if (!hostId) return
+    let current = true
+    hostApi.get(hostId)
+      .then(({ data }) => { if (current) setState({ profile: data }) })
+      .catch(error => { if (current) setState({ missing: error.response?.status === 404 }) })
+    return () => { current = false }
+  }, [hostId])
+
+  if (!hostId || state?.missing) return <p>This reservation has no registered host who can respond.</p>
+  if (!state) return <p className="muted">Loading host profile…</p>
+  if (!state.profile) return <p className="muted">Host details are temporarily unavailable.</p>
+  const { name, verification_status, host_since, can_accept_bookings } = state.profile
+  return <div>
+    <p><strong>Host:</strong> {name}</p>
+    {can_accept_bookings === false && <p>This host cannot currently accept reservations.</p>}
+    <details>
+      <summary>View host profile</summary>
+      <p>Hosting since {host_since}</p>
+      <p>Verification: {verification_status}</p>
+    </details>
+  </div>
+}
+
 export function ReservationDetails({ id, accepted, revision, liveEvent, host, onBack, onAction }) {
   const result = useBookingQuery(id, (signal) => booking('get', { reservation_id: id }, { signal }), revision)
   const item = result.data
@@ -171,7 +207,7 @@ export function ReservationDetails({ id, accepted, revision, liveEvent, host, on
   return <section className="bk-workspace">
     <button type="button" className="bk-back" onClick={onBack}>← Back</button>
     <div className="bk-workspace-heading bk-details-heading">
-      <div><h1>{item?.property.title || 'Reservation details'}</h1><p className="bk-reservation-id">Reservation {id}</p></div>
+      <div><h1>{listingTitle(item?.property.title) || 'Reservation details'}</h1><p className="bk-reservation-id">Reservation {id}</p></div>
       {status && <StatusBadge status={status} />}
     </div>
     {result.error && <Notice error>{result.error}</Notice>}
@@ -189,14 +225,19 @@ export function ReservationDetails({ id, accepted, revision, liveEvent, host, on
           <div><dt>Dates</dt><dd><DateSpan item={item} /></dd></div>
           <div><dt>Guests</dt><dd>{item.guest_count}</dd></div>
           <div><dt>Guest ID</dt><dd>{item.guest_id}</dd></div>
-          {item.host_id && <div><dt>Host ID</dt><dd>{item.host_id}</dd></div>}
+
           <div><dt>Requested</dt><dd>{timestamp(item.booking_datetime)}</dd></div>
           {item.guest_message && <div><dt>Guest message</dt><dd>{item.guest_message}</dd></div>}
           {cancellationReason && <div><dt>Cancellation reason</dt><dd>
             {Object.hasOwn(CANCELLATION_REASONS, cancellationReason) ? CANCELLATION_REASONS[cancellationReason] : cancellationReason}
           </dd></div>}
         </dl>
+        <ReservationHost key={item.host_id} hostId={item.host_id} />
         <div className="bk-actions">
+          {host && ['pending_host', 'approved'].includes(status) && <Link className="btn"
+            to={`/messaging-reviews?property=${item.property.property_id}&guest=${item.guest_id}&reservation=${id}`}>Message guest</Link>}
+          {!host && status === 'approved' && item.check_out <= todayKey() && <Link className="btn"
+            to={`/messaging-reviews?review=${id}`}>Write a review</Link>}
           {host && status === 'pending_host' && <>
             <button type="button" onClick={() => onAction(item, 'decline')}>Decline</button>
             <button type="button" className="bk-primary" onClick={() => onAction(item, 'approve')}>Approve</button>

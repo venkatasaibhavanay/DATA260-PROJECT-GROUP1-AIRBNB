@@ -278,6 +278,7 @@ class HostProfileOut(BaseModel):
     response_rate: Optional[str] = Field(default=None, description="Decimal string 0.00-1.00; null until measured")
     response_time_minutes: Optional[int] = None
     host_since: date
+    can_accept_bookings: bool
     access_level: Optional[AccessLevel] = None
 
 

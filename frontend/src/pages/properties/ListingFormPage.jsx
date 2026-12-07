@@ -1,7 +1,8 @@
+import StaySelect from '../../components/StaySelect.jsx'
 // Host: create or edit a listing (API doc 7.1). 422 error.fields are shown on the matching controls;
 // a 409 VERSION_CONFLICT offers to reload the latest version (never resubmits automatically).
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import FormField from '../../components/FormField.jsx'
 import { AMENITIES, PROPERTY_TYPES, label, mediaUrl, poolKeys, poolUrl, propertyApi } from '../../services/properties.js'
 import { ErrorNotice, PropertiesNav, RequireAuth, describeError } from './common.jsx'
@@ -11,6 +12,15 @@ const EMPTY = {
   line1: '', city: '', state: 'CA', postal_code: '', country: 'USA', lat: '', lng: '',
   capacity: '2', bedrooms: '1', bathrooms: '1', nightly_price: '', cleaning_fee: '0.00', status: 'active',
   amenities: [],
+}
+
+const LOCAL_DEMO = {
+  ...EMPTY,
+  title: 'StayNest Local Demo Apartment',
+  description: 'Local demonstration listing for testing guest reservations and host approval. This property is not a real rental.',
+  line1: '1 StayNest Demo Way', city: 'San Jose', postal_code: '95113',
+  lat: '37.3382', lng: '-121.8863', nightly_price: '125.00', cleaning_fee: '20.00',
+  amenities: ['wifi', 'kitchen'],
 }
 
 function fromProperty(p) {
@@ -40,11 +50,14 @@ function toBody(f) {
 function Form() {
   const { id } = useParams()
   const editing = Boolean(id)
+  const [params] = useSearchParams()
+  const localDemo = !editing && import.meta.env.DEV && params.get('local-demo') === '1' &&
+    ['127.0.0.1', 'localhost'].includes(window.location.hostname)
   const navigate = useNavigate()
-  const [form, setForm] = useState(editing ? null : EMPTY)
+  const [form, setForm] = useState(editing ? null : localDemo ? LOCAL_DEMO : EMPTY)
   const [version, setVersion] = useState(null)
   const [currentPhotos, setCurrentPhotos] = useState([])
-  const [photos, setPhotos] = useState(editing ? null : [])     // null = keep current photos
+  const [photos, setPhotos] = useState(editing ? null : localDemo ? ['apartment_03.jpg'] : [])     // null = keep current photos
   const [poolType, setPoolType] = useState('apartment')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -102,6 +115,7 @@ function Form() {
       <PropertiesNav />
       <section className="card">
         <h1>{editing ? 'Edit listing' : 'New listing'}</h1>
+        {localDemo && <p className="muted">These editable demo details will create an active listing owned by the host signed in above.</p>}
         {editing && <p className="muted">Listing #{id} · editing version {version}</p>}
         <form className="form" onSubmit={submit} noValidate>
           <FormField label="Title" name="title" value={form.title} onChange={set} maxLength={120} required
@@ -112,15 +126,15 @@ function Form() {
           </FormField>
           <div className="row">
             <FormField label="Property type" error={fe('property_type')}>
-              <select name="property_type" value={form.property_type}
+              <StaySelect aria-label="Property type" name="property_type" value={form.property_type}
                 onChange={(e) => { set(e); setPoolType(e.target.value) }}>
                 {PROPERTY_TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
-              </select>
+              </StaySelect>
             </FormField>
             <FormField label="Status" error={fe('status')}>
-              <select name="status" value={form.status} onChange={set}>
+              <StaySelect aria-label="Status" name="status" value={form.status} onChange={set}>
                 {(editing ? ['active', 'draft', 'inactive'] : ['active', 'draft']).map((s) => <option key={s}>{s}</option>)}
-              </select>
+              </StaySelect>
             </FormField>
           </div>
 

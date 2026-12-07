@@ -1,10 +1,15 @@
+import { listingTitle } from '../../services/listingTitle.js'
+import StaySelect from '../../components/StaySelect.jsx'
 // Guest/host search (API doc 7.2, spec 5.1). Filters live in the URL; text input is debounced;
 // any filter change resets page to 1 (API doc 15).
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import FormField from '../../components/FormField.jsx'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { searchPreview } from '../../data/propertyPreview.js'
 import { AMENITIES, PROPERTY_TYPES, SORTS, label, mediaUrl, propertyApi } from '../../services/properties.js'
-import { ErrorNotice, Pager, PropertiesNav, Rating, RequireAuth, describeError, money, nightsBetween, today,
+import { PreviewCards } from './PropertyPreview.jsx'
+import { ErrorNotice, Pager, PropertiesNav, Rating, describeError, money, nightsBetween, today,
   useDebounced } from './common.jsx'
 
 const TEXT_KEYS = ['location', 'q', 'price_min', 'price_max']
@@ -27,8 +32,9 @@ export function buildSearchBody(sp) {
   return body
 }
 
-function SearchInner() {
+function SearchInner({ user, loading }) {
   const [sp, setSp] = useSearchParams()
+  const location = useLocation()
   const [text, setText] = useState(() => Object.fromEntries(TEXT_KEYS.map((k) => [k, sp.get(k) || ''])))
   const debounced = useDebounced(text, 400)
   const [result, setResult] = useState(null)
@@ -59,6 +65,13 @@ function SearchInner() {
   const oneDate = Boolean(sp.get('check_in')) !== Boolean(sp.get('check_out'))
 
   useEffect(() => {
+    if (!user) {
+      setResult(null)
+      setCache(null)
+      setError(null)
+      setBusy(false)
+      return
+    }
     let live = true
     setBusy(true)
     propertyApi.search(body)
@@ -66,25 +79,38 @@ function SearchInner() {
       .catch((e) => { if (live) { setError(describeError(e)); setResult(null) } })
       .finally(() => live && setBusy(false))
     return () => { live = false }
-  }, [body])
+  }, [body, user])
 
+  const visibleResult = user ? result : null
+  const liveUnavailable = user && error && (error.status === null || error.status >= 500)
+  const showingPreview = !loading && (!user || liveUnavailable)
+  const preview = showingPreview ? searchPreview(body) : null
   const types = listParam(sp, 'property_types')
   const amen = listParam(sp, 'amenities')
   const toggle = (key, list, v) => update({ [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] })
   const setTextField = (e) => setText({ ...text, [e.target.name]: e.target.value })
+  const cityQuery = text.location.trim().toLowerCase()
+  const citySuggestions = cityQuery && !CITIES.some(city => city.toLowerCase() === cityQuery)
+    ? CITIES.filter(city => city.toLowerCase().startsWith(cityQuery)) : []
   const fe = (k) => error?.fields?.[k]
   const nights = body.check_in ? nightsBetween(body.check_in, body.check_out) : null
   const detailQuery = body.check_in ? `?check_in=${body.check_in}&check_out=${body.check_out}` : ''
 
   return (
     <>
+      <header className="sj-search-heading">
+        <h1>Find a stay</h1>
+      </header>
       <PropertiesNav />
-      <div className="prop-layout">
+      <div className={`prop-layout${showingPreview ? ' sj-preview-search' : ''}`}>
         <aside className="card prop-filters" aria-label="Filters">
           <h2>Filters</h2>
-          <FormField label="Location (city)" name="location" list="prop-cities" value={text.location}
+          <FormField label="Location (city)" name="location" value={text.location}
             onChange={setTextField} placeholder="Any city" error={fe('location')} />
-          <datalist id="prop-cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist>
+          {citySuggestions.length > 0 && <div className="chips" role="group" aria-label="Suggested cities">
+            {citySuggestions.map(city => <button key={city} type="button" className="chip"
+              onClick={() => setText(previous => ({ ...previous, location: city }))}>{city}</button>)}
+          </div>}
           <FormField label="Keyword" name="q" value={text.q} onChange={setTextField} placeholder="e.g. hot tub, downtown"
             maxLength={100} error={fe('q')} />
           <div className="prop-row2">
@@ -104,10 +130,10 @@ function SearchInner() {
               onChange={setTextField} placeholder="$" error={fe('price_max')} />
           </div>
           <FormField label="Minimum rating" error={fe('min_rating')}>
-            <select value={sp.get('min_rating') || ''} onChange={(e) => update({ min_rating: e.target.value })}>
+            <StaySelect aria-label="Minimum rating" value={sp.get('min_rating') || ''} onChange={(e) => update({ min_rating: e.target.value })}>
               <option value="">Any</option>
               {['3.5', '4', '4.5', '4.8'].map((r) => <option key={r} value={r}>{r}+</option>)}
-            </select>
+            </StaySelect>
           </FormField>
           <div className="field">
             <span className="field-label">Property type</span>
@@ -136,29 +162,38 @@ function SearchInner() {
         <section>
           <div className="prop-results-head">
             <div>
-              <strong>{result ? `${result.total} home${result.total === 1 ? '' : 's'}` : 'Searching…'}</strong>
-              {result && <span className="prop-meta"> · {result.search_meta.strategy} search, cache {cache},
-                {' '}{result.search_meta.query_ms} ms</span>}
-              {busy && <span className="prop-meta"> · loading…</span>}
+              <strong>{visibleResult ? `${visibleResult.total} home${visibleResult.total === 1 ? '' : 's'}` : preview ? `${preview.total} preview stays` : 'Search results'}</strong>
+              {visibleResult && <span className="prop-meta"> · {visibleResult.search_meta.strategy} search, cache {cache},
+                {' '}{visibleResult.search_meta.query_ms} ms</span>}
+              {(loading || (user && busy)) && <span className="prop-meta"> · loading…</span>}
             </div>
-            <label className="prop-meta">Sort{' '}
-              <select value={body.sort} onChange={(e) => update({ sort: e.target.value })}>
+            <div className="prop-meta">Sort{' '}
+              <StaySelect aria-label="Sort" value={body.sort} onChange={(e) => update({ sort: e.target.value })}>
                 {SORTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-              </select>
-            </label>
+              </StaySelect>
+            </div>
           </div>
-          <ErrorNotice info={error} />
-          {result && result.items.length === 0 && <div className="empty">No homes match these filters.</div>}
+          {preview && <>
+            <div className="sj-preview-note">
+              <strong>Seed data preview</strong>
+              <p>{user ? 'Live search is unavailable. ' : ''}Prices are illustrative. Dates do not filter this preview and availability is unverified.</p>
+              {!user && <Link to="/login" state={{ from: location.pathname + location.search }}>Sign in for live search</Link>}
+            </div>
+            {preview.total > 0 ? <PreviewCards listings={preview.items} /> : <div className="empty">No preview stays match these filters.</div>}
+            <Pager page={preview.page} totalPages={preview.total_pages} onPage={(p) => update({ page: p })} />
+          </>}
+          {user && !liveUnavailable && <ErrorNotice info={error} />}
+          {visibleResult && visibleResult.items.length === 0 && <div className="empty">No homes match these filters.</div>}
           <div className="prop-grid">
-            {result?.items.map((it) => (
+            {visibleResult?.items.map((it) => (
               <Link key={it.property_id} className="prop-card" to={`/properties/${it.property_id}${detailQuery}`}>
                 {it.thumbnail_url
-                  ? <img src={mediaUrl(it.thumbnail_url)} alt={it.title} loading="lazy" />
+                  ? <img src={mediaUrl(it.thumbnail_url)} alt={listingTitle(it.title)} loading="lazy" />
                   : <div className="prop-thumb-empty" />}
                 <div className="body">
                   <div className="line"><span className="prop-meta">{label(it.property_type)} · {it.city}</span>
                     <Rating rating={it.rating} count={it.review_count} /></div>
-                  <h3>{it.title}</h3>
+                  <h3>{listingTitle(it.title)}</h3>
                   <span className="prop-meta">{it.capacity} guests · {it.bedrooms === 0 ? 'studio' : `${it.bedrooms} bedroom${it.bedrooms > 1 ? 's' : ''}`}</span>
                   <div className="line"><span><strong>{money(it.nightly_price)}</strong> night</span>
                     {it.total_before_fees && <span className="muted">{money(it.total_before_fees)} for {nights} night{nights > 1 ? 's' : ''}</span>}
@@ -167,7 +202,7 @@ function SearchInner() {
               </Link>
             ))}
           </div>
-          {result && <Pager page={result.page} totalPages={result.total_pages} onPage={(p) => update({ page: p })} />}
+          {visibleResult && <Pager page={visibleResult.page} totalPages={visibleResult.total_pages} onPage={(p) => update({ page: p })} />}
         </section>
       </div>
     </>
@@ -175,5 +210,6 @@ function SearchInner() {
 }
 
 export default function PropertiesPage() {
-  return <RequireAuth><SearchInner /></RequireAuth>
+  const { user, loading } = useAuth()
+  return <SearchInner user={user} loading={loading} />
 }

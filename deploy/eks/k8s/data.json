@@ -1,0 +1,716 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "mysql",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "mysql"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 3306,
+            "targetPort": 3306
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "mysql-peer",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "mysql"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 3306,
+            "targetPort": 3306
+          }
+        ],
+        "clusterIP": "None",
+        "publishNotReadyAddresses": true
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "mysql",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "serviceName": "mysql-peer",
+        "selector": {
+          "matchLabels": {
+            "app": "mysql"
+          }
+        },
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "mysql",
+              "staynest-group": "data"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "mysql",
+                "image": "mysql:8.4",
+                "resources": {
+                  "requests": {
+                    "cpu": "300m",
+                    "memory": "640Mi"
+                  },
+                  "limits": {
+                    "memory": "1800Mi",
+                    "cpu": "1200m"
+                  }
+                },
+                "env": [
+                  {
+                    "name": "MYSQL_DATABASE",
+                    "value": "airbnb_group1"
+                  },
+                  {
+                    "name": "MYSQL_USER",
+                    "value": "group1_app"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "mysql-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 3306
+                  }
+                ],
+                "startupProbe": {
+                  "tcpSocket": {
+                    "port": 3306
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 36
+                },
+                "readinessProbe": {
+                  "exec": {
+                    "command": [
+                      "sh",
+                      "-ec",
+                      "MYSQL_PWD=\"$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$MYSQL_USER\" -D \"$MYSQL_DATABASE\" -Nse \"SELECT 1 FROM reservation_nights LIMIT 0; SELECT 1\""
+                    ]
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/var/lib/mysql",
+                    "readOnly": false
+                  },
+                  {
+                    "name": "init",
+                    "mountPath": "/docker-entrypoint-initdb.d",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "init",
+                "configMap": {
+                  "name": "mysql-init"
+                }
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "data"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "storageClassName": "staynest-gp3",
+              "resources": {
+                "requests": {
+                  "storage": "20Gi"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "mongodb",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "mongodb"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 27017,
+            "targetPort": 27017
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "mongodb-peer",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "mongodb"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 27017,
+            "targetPort": 27017
+          }
+        ],
+        "clusterIP": "None",
+        "publishNotReadyAddresses": true
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "mongodb",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "serviceName": "mongodb-peer",
+        "selector": {
+          "matchLabels": {
+            "app": "mongodb"
+          }
+        },
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "mongodb",
+              "staynest-group": "data"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "mongodb",
+                "image": "mongo:7.0",
+                "resources": {
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "520Mi"
+                  },
+                  "limits": {
+                    "memory": "1500Mi",
+                    "cpu": "1000m"
+                  }
+                },
+                "env": [
+                  {
+                    "name": "MONGO_INITDB_DATABASE",
+                    "value": "airbnb_group1"
+                  },
+                  {
+                    "name": "MONGO_INITDB_ROOT_USERNAME",
+                    "value": "airbnb_admin"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "mongo-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 27017
+                  }
+                ],
+                "startupProbe": {
+                  "tcpSocket": {
+                    "port": 27017
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 36
+                },
+                "readinessProbe": {
+                  "exec": {
+                    "command": [
+                      "sh",
+                      "-ec",
+                      "mongosh --quiet --host 127.0.0.1 --username airbnb_app --password \"$MONGO_APP_PASSWORD\" --authenticationDatabase admin airbnb_group1 --eval \"db.schema_info.findOne() || quit(1)\""
+                    ]
+                  },
+                  "timeoutSeconds": 5
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/data/db",
+                    "readOnly": false
+                  },
+                  {
+                    "name": "init",
+                    "mountPath": "/docker-entrypoint-initdb.d",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "init",
+                "configMap": {
+                  "name": "mongo-init"
+                }
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "data"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "storageClassName": "staynest-gp3",
+              "resources": {
+                "requests": {
+                  "storage": "12Gi"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "redis",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "redis"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 6379,
+            "targetPort": 6379
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "redis-peer",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "redis"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 6379,
+            "targetPort": 6379
+          }
+        ],
+        "clusterIP": "None",
+        "publishNotReadyAddresses": true
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "redis",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "serviceName": "redis-peer",
+        "selector": {
+          "matchLabels": {
+            "app": "redis"
+          }
+        },
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "redis",
+              "staynest-group": "data"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "redis",
+                "image": "redis:7.4-alpine",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "memory": "512Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "sh",
+                  "-ec",
+                  "exec redis-server --appendonly yes --requirepass \"$REDIS_PASSWORD\""
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "redis-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 6379
+                  }
+                ],
+                "startupProbe": {
+                  "tcpSocket": {
+                    "port": 6379
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 36
+                },
+                "readinessProbe": {
+                  "tcpSocket": {
+                    "port": 6379
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 3
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/data",
+                    "readOnly": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "data"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "storageClassName": "staynest-gp3",
+              "resources": {
+                "requests": {
+                  "storage": "4Gi"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "kafka",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "kafka"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 29092,
+            "targetPort": 29092
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "kafka-peer",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "kafka"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 29092,
+            "targetPort": 29092
+          },
+          {
+            "name": "controller",
+            "port": 9093,
+            "targetPort": 9093
+          }
+        ],
+        "clusterIP": "None",
+        "publishNotReadyAddresses": true
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "kafka",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "serviceName": "kafka-peer",
+        "selector": {
+          "matchLabels": {
+            "app": "kafka"
+          }
+        },
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "kafka",
+              "staynest-group": "data"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "kafka",
+                "image": "apache/kafka:3.9.1",
+                "resources": {
+                  "requests": {
+                    "cpu": "500m",
+                    "memory": "1250Mi"
+                  },
+                  "limits": {
+                    "memory": "2400Mi",
+                    "cpu": "2000m"
+                  }
+                },
+                "env": [
+                  {
+                    "name": "KAFKA_ADVERTISED_LISTENERS",
+                    "value": "INTERNAL://kafka.staynest.svc.cluster.local:29092"
+                  },
+                  {
+                    "name": "KAFKA_AUTO_CREATE_TOPICS_ENABLE",
+                    "value": "false"
+                  },
+                  {
+                    "name": "KAFKA_CONTROLLER_LISTENER_NAMES",
+                    "value": "CONTROLLER"
+                  },
+                  {
+                    "name": "KAFKA_CONTROLLER_QUORUM_VOTERS",
+                    "value": "1@kafka-0.kafka-peer.staynest.svc.cluster.local:9093"
+                  },
+                  {
+                    "name": "KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS",
+                    "value": "0"
+                  },
+                  {
+                    "name": "KAFKA_HEAP_OPTS",
+                    "value": "-Xms512m -Xmx1024m"
+                  },
+                  {
+                    "name": "KAFKA_INTER_BROKER_LISTENER_NAME",
+                    "value": "INTERNAL"
+                  },
+                  {
+                    "name": "KAFKA_LISTENERS",
+                    "value": "INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093"
+                  },
+                  {
+                    "name": "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP",
+                    "value": "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+                  },
+                  {
+                    "name": "KAFKA_LOG_DIRS",
+                    "value": "/var/lib/kafka/data/logs"
+                  },
+                  {
+                    "name": "KAFKA_LOG_RETENTION_HOURS",
+                    "value": "168"
+                  },
+                  {
+                    "name": "KAFKA_MESSAGE_MAX_BYTES",
+                    "value": "4194304"
+                  },
+                  {
+                    "name": "KAFKA_NODE_ID",
+                    "value": "1"
+                  },
+                  {
+                    "name": "KAFKA_NUM_PARTITIONS",
+                    "value": "3"
+                  },
+                  {
+                    "name": "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR",
+                    "value": "1"
+                  },
+                  {
+                    "name": "KAFKA_PROCESS_ROLES",
+                    "value": "broker,controller"
+                  },
+                  {
+                    "name": "KAFKA_REPLICA_FETCH_MAX_BYTES",
+                    "value": "4194304"
+                  },
+                  {
+                    "name": "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR",
+                    "value": "1"
+                  },
+                  {
+                    "name": "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR",
+                    "value": "1"
+                  }
+                ],
+                "envFrom": [
+                  {
+                    "secretRef": {
+                      "name": "kafka-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 29092
+                  }
+                ],
+                "startupProbe": {
+                  "tcpSocket": {
+                    "port": 29092
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 36
+                },
+                "readinessProbe": {
+                  "tcpSocket": {
+                    "port": 29092
+                  },
+                  "periodSeconds": 5,
+                  "failureThreshold": 3
+                },
+                "securityContext": {
+                  "runAsUser": 0
+                },
+                "volumeMounts": [
+                  {
+                    "name": "data",
+                    "mountPath": "/var/lib/kafka/data",
+                    "readOnly": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "volumeClaimTemplates": [
+          {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {
+              "name": "data"
+            },
+            "spec": {
+              "accessModes": [
+                "ReadWriteOnce"
+              ],
+              "storageClassName": "staynest-gp3",
+              "resources": {
+                "requests": {
+                  "storage": "20Gi"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

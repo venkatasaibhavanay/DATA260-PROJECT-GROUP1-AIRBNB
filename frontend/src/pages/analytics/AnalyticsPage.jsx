@@ -16,7 +16,14 @@ function show(value) {
   return String(value)
 }
 
-function Bars({ rows, labelKey, valueKey }) {
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
+const missing = value => value == null || value === ''
+const money = value => missing(value) ? '—' : currency.format(Number(value))
+const rate = value => missing(value) ? '—' : percent.format(Number(value))
+const caption = value => typeof value === 'string' ? value.replaceAll('_', ' ').replace(/^./, char => char.toUpperCase()) : show(value)
+
+function Bars({ rows, labelKey, valueKey, format = show }) {
   const max = Math.max(1, ...rows.map((row) => Number(row[valueKey]) || 0))
   if (!rows.length) return <p className="muted">No events in this window yet.</p>
   return (
@@ -25,10 +32,10 @@ function Bars({ rows, labelKey, valueKey }) {
         const value = Number(row[valueKey]) || 0
         const width = `${Math.round((value / max) * 100)}%`
         return (
-          <div className="bar-row" key={`${row[labelKey]}-${row[valueKey]}`}>
-            <span>{row[labelKey]}</span>
-            <div className="bar-track"><div className="bar-fill" style={{ width }} /></div>
-            <strong>{row[valueKey]}</strong>
+          <div className="bar-row stay-chart-row" key={`${row[labelKey]}-${row[valueKey]}`}>
+            <span>{caption(row[labelKey])}</span>
+            <div className="bar-track" aria-hidden="true"><div className="bar-fill" style={{ width }} /></div>
+            <strong>{format(row[valueKey])}</strong>
           </div>
         )
       })}
@@ -135,18 +142,19 @@ function HostView({ days }) {
         {(data) => (
           <>
             <StatGrid items={[
-              { label: 'Occupancy', value: data.occupancy_rate },
-              { label: 'Avg nightly price', value: data.average_nightly_price },
+              { label: 'Occupancy rate', value: rate(data.occupancy_rate) },
+              { label: 'Average nightly price', value: money(data.average_nightly_price) },
               { label: 'Reply time (min)', value: data.response_time_minutes },
-              { label: 'Reply rate', value: data.response_rate },
+              { label: 'Replies within 24 hours', value: rate(data.response_rate) },
             ]} />
-            <h3>Funnel</h3>
+            <p className="muted">Occupancy is booked nights divided by available nights in the selected period. A dash indicates that a figure is unavailable.</p>
+            <h3>From listing view to approved booking</h3>
             <Bars
               rows={Object.entries(data.funnel || {}).map(([label, value]) => ({ label, value }))}
               labelKey="label" valueKey="value"
             />
             <h3>Revenue</h3>
-            <Bars rows={(data.revenue_trend || []).map((row) => ({ date: row.date, value: row.revenue }))} labelKey="date" valueKey="value" />
+            <Bars rows={(data.revenue_trend || []).map((row) => ({ date: row.date, value: row.revenue }))} labelKey="date" valueKey="value" format={money} />
             <h3>Cancellations</h3>
             <Bars
               rows={Object.entries(data.cancellations || {}).map(([label, value]) => ({ label, value }))}
@@ -164,7 +172,7 @@ function HostView({ days }) {
         {(data) => (
           <>
             <Bars rows={data.stages || []} labelKey="stage" valueKey="count" />
-            <p className="muted">View to request {data.conversion?.view_to_request} · request to approved {data.conversion?.request_to_approved}</p>
+            <p className="muted">Requests per listing view: {rate(data.conversion?.view_to_request)} · Approvals per request: {rate(data.conversion?.request_to_approved)}</p>
           </>
         )}
       </Panel>
@@ -289,7 +297,7 @@ function AdminView({ days }) {
           </>
         )}
       </Panel>
-      <TraceLookup />
+      <details className="card"><summary>Trace diagnostics</summary><TraceLookup /></details>
     </>
   )
 }
@@ -303,12 +311,11 @@ export default function AnalyticsPage() {
   }, [user])
 
   return (
-    <div className="stack">
+    <div className="stack sj-journey-workspace stay-analytics">
       <section className="card">
-        <h1>Analytics & Observability</h1>
-        <p className="owner">Owner: <strong>Eric Zhao</strong> · Service: <code>analytics-service</code></p>
-        <ServiceStatus serviceKey="analytics" />
-        <p className="muted">Guest, host, platform and AI figures are computed from ingested events. Nothing on this page is a sample value.</p>
+        <h1>Stay insights</h1>
+        <p className="muted">See reservation activity and trends for the selected period.</p>
+        <details><summary>Developer diagnostics</summary><ServiceStatus serviceKey="analytics" /></details>
       </section>
       {loading && <p className="muted">Checking session…</p>}
       {!loading && !user && (

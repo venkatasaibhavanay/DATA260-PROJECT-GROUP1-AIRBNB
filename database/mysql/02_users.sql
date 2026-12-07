@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS guests (
     CONSTRAINT ck_guests_counts CHECK (saved_properties_count >= 0 AND booking_count >= 0)
 ) ENGINE=InnoDB AUTO_INCREMENT=1001 DEFAULT CHARSET=utf8mb4;
 
+-- Seed listings reference host IDs 501–506. Do not allocate those IDs to new signups.
 CREATE TABLE IF NOT EXISTS hosts (
     host_id                  INT           NOT NULL AUTO_INCREMENT,
     name                     VARCHAR(120)  NOT NULL,
@@ -45,7 +46,7 @@ CREATE TABLE IF NOT EXISTS hosts (
     PRIMARY KEY (host_id),
     UNIQUE KEY uq_hosts_email (email),
     CONSTRAINT ck_hosts_response_rate CHECK (response_rate IS NULL OR (response_rate >= 0 AND response_rate <= 1))
-) ENGINE=InnoDB AUTO_INCREMENT=501 DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB AUTO_INCREMENT=10001 DEFAULT CHARSET=utf8mb4;
 
 -- Seeded only (python -m app.seed_admin). Admins never sign up through the API.
 CREATE TABLE IF NOT EXISTS admins (

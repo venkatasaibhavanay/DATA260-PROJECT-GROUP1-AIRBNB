@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ecr:GetAuthorizationToken"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer"
+      ],
+      "Resource": [
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-web",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-user",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-property",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-booking",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-messaging",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-ai",
+        "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/staynest-analytics"
+      ]
+    }
+  ]
+}

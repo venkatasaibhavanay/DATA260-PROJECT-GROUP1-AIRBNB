@@ -129,7 +129,7 @@ class FakeHosts:
         self.calls += 1
         if self.down:
             return None
-        return {"host_id": host_id, "name": f"Host {host_id}", "verification_status": "verified"}
+        return {"host_id": host_id, "name": f"Host {host_id}", "verification_status": "verified", "can_accept_bookings": True}
 
 
 # ---------- fixtures ----------

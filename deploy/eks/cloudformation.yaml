@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Separate StayNest demo EKS cluster. No public application listener.
+Parameters:
+  OperatorCidr:
+    Type: String
+    AllowedPattern: '([0-9]{1,3}\.){3}[0-9]{1,3}/32'
+    Description: Approved operator IPv4 address as a single-host CIDR
+  OperatorArn:
+    Type: String
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:(user|role)/.+'
+  KubernetesVersion:
+    Type: String
+    Default: '1.36'
+    AllowedValues: ['1.36']
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.74.0.0/16, EnableDnsSupport: true, EnableDnsHostnames: true}
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: us-east-1a, CidrBlock: 10.74.0.0/24, MapPublicIpOnLaunch: true}
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, AvailabilityZone: us-east-1b, CidrBlock: 10.74.1.0/24, MapPublicIpOnLaunch: true}
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachGateway
+    Properties: {RouteTableId: !Ref RouteTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  RouteA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetA, RouteTableId: !Ref RouteTable}
+  RouteB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetB, RouteTableId: !Ref RouteTable}
+  ControlRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: StayNestEksControl
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: eks.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonEKSClusterPolicy
+  NodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: StayNestEksNode
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonEKSWorkerNodePolicy
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonEKS_CNI_Policy
+      Policies:
+        - PolicyName: StayNestPrivateImagePull
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-web'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-user'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-property'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-booking'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-messaging'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-ai'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/staynest-analytics'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:602401143452:repository/amazon-k8s-cni'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:602401143452:repository/amazon-k8s-cni-init'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:602401143452:repository/amazon/aws-network-policy-agent'
+                  - !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:602401143452:repository/eks/*'
+  CsiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: StayNestEksCsi
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: pods.eks.amazonaws.com}
+            Action: [sts:AssumeRole, sts:TagSession]
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy
+  Cluster:
+    Type: AWS::EKS::Cluster
+    DependsOn: [DefaultRoute, RouteA, RouteB]
+    Properties:
+      Name: staynest-eks
+      Version: !Ref KubernetesVersion
+      RoleArn: !GetAtt ControlRole.Arn
+      UpgradePolicy: {SupportType: STANDARD}
+      AccessConfig: {AuthenticationMode: API, BootstrapClusterCreatorAdminPermissions: false}
+      ResourcesVpcConfig:
+        SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+        EndpointPrivateAccess: true
+        EndpointPublicAccess: true
+        PublicAccessCidrs: [!Ref OperatorCidr]
+  OperatorAccess:
+    Type: AWS::EKS::AccessEntry
+    Properties:
+      ClusterName: !Ref Cluster
+      PrincipalArn: !Ref OperatorArn
+      Type: STANDARD
+      AccessPolicies:
+        - PolicyArn: arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy
+          AccessScope: {Type: cluster}
+  NodeLaunch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+        CreditSpecification: {CpuCredits: standard}
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: {VolumeSize: 40, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+  NodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref Cluster
+      NodegroupName: staynest-demo-amd64
+      AmiType: AL2023_x86_64_STANDARD
+      CapacityType: ON_DEMAND
+      InstanceTypes: [t3.xlarge]
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: [!Ref SubnetA]
+      LaunchTemplate: {Id: !Ref NodeLaunch, Version: !GetAtt NodeLaunch.LatestVersionNumber}
+      ScalingConfig: {MinSize: 1, DesiredSize: 1, MaxSize: 1}
+  Cni:
+    Type: AWS::EKS::Addon
+    DependsOn: NodeGroup
+    Properties:
+      ClusterName: !Ref Cluster
+      AddonName: vpc-cni
+      ResolveConflicts: OVERWRITE
+      ConfigurationValues: '{"enableNetworkPolicy":"true"}'
+  IdentityAgent:
+    Type: AWS::EKS::Addon
+    DependsOn: NodeGroup
+    Properties: {ClusterName: !Ref Cluster, AddonName: eks-pod-identity-agent}
+  EbsCsi:
+    Type: AWS::EKS::Addon
+    DependsOn: CsiAssociation
+    Properties: {ClusterName: !Ref Cluster, AddonName: aws-ebs-csi-driver}
+  CsiAssociation:
+    Type: AWS::EKS::PodIdentityAssociation
+    DependsOn: IdentityAgent
+    Properties:
+      ClusterName: !Ref Cluster
+      Namespace: kube-system
+      ServiceAccount: ebs-csi-controller-sa
+      RoleArn: !GetAtt CsiRole.Arn

@@ -28,8 +28,8 @@ export default function UsersPage() {
 
   if (!user) {
     return (
-      <section className="card">
-        <h1>User &amp; Host Profiles</h1>
+      <section className="card sj-journey-panel">
+        <h1>Your account</h1>
         <ServiceStatus serviceKey="users" />
         <p>Sign in to see your profile, or create a guest or host account.</p>
         <div className="actions">
@@ -41,13 +41,17 @@ export default function UsersPage() {
   }
 
   return (
-    <section className="stack">
-      <div className="card">
+    <section className="stack sj-journey-workspace">
+      <header className="stay-profile-heading">
         <h1>{user.role === 'admin' ? 'Admin' : 'Your profile'}</h1>
-        {user.role === 'guest' && <GuestProfile guestId={user.id} />}
-        {user.role === 'host' && <HostProfile hostId={user.id} />}
+        {user.role === 'guest' && <div className="actions"><Link className="btn" to="/bookings?view=trips">My trips</Link>
+          <Link className="btn" to="/properties/saved">Wishlist</Link></div>}
+        {user.role === 'host' && <div className="actions"><Link className="btn" to="/properties/host">My listings</Link>
+          <Link className="btn" to="/bookings?view=host">Reservations</Link></div>}
         {user.role === 'admin' && <p className="muted">Signed in as {user.email}.</p>}
-      </div>
+      </header>
+      {user.role === 'guest' && <GuestProfile guestId={user.id} />}
+      {user.role === 'host' && <HostProfile hostId={user.id} />}
       {(user.role === 'host' || user.role === 'admin') && (
         <div className="card">
           <h2>Find guests</h2>

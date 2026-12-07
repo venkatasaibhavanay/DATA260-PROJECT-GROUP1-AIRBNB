@@ -1,0 +1,11 @@
+**
+!frontend/
+!frontend/**
+frontend/node_modules
+frontend/dist
+frontend/.env*
+frontend/**/*.local
+!deploy/
+!deploy/aws/
+!deploy/aws/nginx/
+!deploy/aws/nginx/site.conf.template

@@ -1,3 +1,4 @@
+import { listingTitle } from '../../services/listingTitle.js'
 import { useRef, useState } from 'react'
 import { newIdempotencyKey } from '../../services/api.js'
 import { booking, bookingError, loadProperty, property, propertyImages } from './bookingClient.js'
@@ -5,9 +6,15 @@ import { addDays, createActionKey, displayMoney, estimate, nightsBetween, todayK
 import { DateRangePicker, Gallery, GuestSelector, Notice, PriceBreakdown } from './BookingComponents.jsx'
 import { useBookingQuery, usePropertyAvailabilityRevision } from './bookingHooks.js'
 
-function BookingCard({ listing, demo, role, token, onAccepted }) {
-  const [dates, setDates] = useState([])
-  const [guests, setGuests] = useState(1)
+function BookingCard({ listing, demo, role, token, onAccepted, initialSelection }) {
+  const [dates, setDates] = useState(() => {
+    if (!initialSelection || validateStay({ ...initialSelection, guests: 1, capacity: listing.capacity })) return []
+    return [initialSelection.checkIn, initialSelection.checkOut]
+  })
+  const [guests, setGuests] = useState(() => {
+    const count = initialSelection?.guests
+    return Number.isInteger(count) && count > 0 && count <= listing.capacity ? count : 1
+  })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -30,6 +37,7 @@ function BookingCard({ listing, demo, role, token, onAccepted }) {
     dateSelection && `stay:${listing.property_id}:${checkIn}:${checkOut}`,
     (signal) => loadProperty(listing.property_id, signal, selected), availabilityRevision,
   )
+  const hostUnavailable = !demo && listing.host?.can_accept_bookings !== true
   const unavailable = selectedAvailability.data?.available_for_dates === false
   const attempted = !demo && action.current.existing(body)
   const price = estimate(listing.nightly_price, listing.cleaning_fee, nights)
@@ -40,7 +48,7 @@ function BookingCard({ listing, demo, role, token, onAccepted }) {
   }
   async function reserve(event) {
     event.preventDefault()
-    if (guard.current) return
+    if (guard.current || hostUnavailable) return
     if (!attempted) {
       const invalid = validateStay({ checkIn, checkOut, guests, capacity: listing.capacity, blocked })
       if (invalid) { setError(invalid); return }
@@ -91,31 +99,34 @@ function BookingCard({ listing, demo, role, token, onAccepted }) {
       {error && <Notice error>{error}</Notice>}
       {previewed && <Notice>Estimate preview only. Demo stays cannot be reserved.</Notice>}
       <button className="bk-primary bk-reserve-button" type="submit"
-        disabled={busy || (!demo && (role !== 'guest' || (!attempted && (listing.status !== 'active' || unavailable))))}>
+        disabled={busy || (!demo && (role !== 'guest' || (!attempted && (hostUnavailable || listing.status !== 'active' || unavailable))))}>
         {busy ? 'Checking availability…' : demo ? 'Preview reservation' : 'Reserve'}
       </button>
       <p className="bk-card-foot">{demo ? 'Demo prices and photos are illustrative.'
         : !role ? 'A guest account is required to reserve.'
           : role !== 'guest' ? 'Switch to a guest account to reserve.'
-            : 'Your stay is approved only after the host accepts.'}</p>
+            : hostUnavailable ? listing.host?.can_accept_bookings === false
+              ? 'This listing does not have a registered host who can accept reservations.'
+              : 'We couldn’t verify this host. Please try again later.'
+            : 'Your stay is approved only after the host accepts.' }</p>
     </form>
   </aside>
 }
 
-export default function PropertyStay({ listing, demo, token, role, onAccepted }) {
+export default function PropertyStay({ listing, demo, token, role, onAccepted, initialSelection }) {
   const location = [listing.address?.city, listing.address?.state, listing.address?.country].filter(Boolean).join(', ')
   const images = propertyImages(listing, demo)
   return <>
     <div className="bk-listing-heading">
       <div>
         {demo && <span className="bk-demo-label">Demo listing</span>}
-        <h1>{listing.title}</h1>
+        <h1>{listingTitle(listing.title)}</h1>
         {location && <p>{location}</p>}
       </div>
       {listing.rating && Number(listing.review_count) > 0 &&
         <div className="bk-rating"><span>★</span><div><strong>{listing.rating}</strong><small>{listing.review_count} reviews</small></div></div>}
     </div>
-    <Gallery images={images} title={listing.title} />
+    <Gallery images={images} title={listingTitle(listing.title)} />
     <div className="bk-stay-layout">
       <article className="bk-about">
         <section>
@@ -138,7 +149,8 @@ export default function PropertyStay({ listing, demo, token, role, onAccepted })
             <li key={amenity}><span aria-hidden="true">◇</span>{amenity.replaceAll('_', ' ')}</li>)}</ul>
         </section>}
       </article>
-      <BookingCard listing={listing} demo={demo} token={token} role={role} onAccepted={onAccepted} />
+      <BookingCard listing={listing} demo={demo} token={token} role={role} onAccepted={onAccepted}
+        initialSelection={initialSelection} />
     </div>
   </>
 }

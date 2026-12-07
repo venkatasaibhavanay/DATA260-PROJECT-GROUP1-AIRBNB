@@ -1,0 +1,1460 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "user",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "user"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8101,
+            "targetPort": 8101
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "user",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "user"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "user",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "user",
+                "image": "REGISTRY/staynest-user:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8101",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8101
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8101
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8101
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                },
+                "volumeMounts": [
+                  {
+                    "name": "profiles",
+                    "mountPath": "/var/lib/airbnb/profiles",
+                    "readOnly": false
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "profiles",
+                "persistentVolumeClaim": {
+                  "claimName": "profile-media"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "property",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "property"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8111,
+            "targetPort": 8111
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "property",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "property"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "property",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "property",
+                "image": "REGISTRY/staynest-property:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8111",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8111
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8111
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8111
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "booking",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "booking"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8121,
+            "targetPort": 8121
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8121",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8121
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8121
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8121
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "messaging",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "messaging"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8131,
+            "targetPort": 8131
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "messaging",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "messaging"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "messaging",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "messaging",
+                "image": "REGISTRY/staynest-messaging:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8131",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8131
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8131
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8131
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "ai",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "ai"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8141,
+            "targetPort": 8141
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "ai",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "ai"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "ai",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "ai",
+                "image": "REGISTRY/staynest-ai:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8141",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8141
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8141
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8141
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "analytics",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "analytics"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8151,
+            "targetPort": 8151
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "analytics",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "analytics"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "analytics",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "analytics",
+                "image": "REGISTRY/staynest-analytics:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "200Mi"
+                  },
+                  "limits": {
+                    "memory": "640Mi",
+                    "cpu": "400m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "uvicorn",
+                  "app.main:app",
+                  "--host",
+                  "0.0.0.0",
+                  "--port",
+                  "8151",
+                  "--no-access-log"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 8151
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8151
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 8151
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "web",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "selector": {
+          "app": "web"
+        },
+        "ports": [
+          {
+            "name": "main",
+            "port": 8080,
+            "targetPort": 8080
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "web",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "web"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "web",
+              "staynest-group": "web"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "web",
+                "image": "REGISTRY/staynest-web:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "35m",
+                    "memory": "48Mi"
+                  },
+                  "limits": {
+                    "memory": "160Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "ports": [
+                  {
+                    "containerPort": 8080
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080
+                  },
+                  "periodSeconds": 8
+                },
+                "startupProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": 8080
+                  },
+                  "periodSeconds": 8,
+                  "failureThreshold": 30
+                },
+                "volumeMounts": [
+                  {
+                    "name": "web-proxy",
+                    "mountPath": "/etc/nginx/templates/default.conf.template",
+                    "subPath": "default.conf.template",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "web-proxy",
+                "configMap": {
+                  "name": "web-proxy"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "ai-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "ai-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "ai-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "ai-worker",
+                "image": "REGISTRY/staynest-ai:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.recommendation_worker"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "analytics-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "analytics-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "analytics-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "analytics-worker",
+                "image": "REGISTRY/staynest-analytics:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.workers"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking-expiration",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking-expiration"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking-expiration",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking-expiration",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.expiration"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking-guest-deletion-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking-guest-deletion-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking-guest-deletion-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking-guest-deletion-worker",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.worker",
+                  "guest.deleted"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking-outbox",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking-outbox"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking-outbox",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking-outbox",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.outbox"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking-property-deletion-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking-property-deletion-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking-property-deletion-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking-property-deletion-worker",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.worker",
+                  "property.deleted"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "booking-request-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "booking-request-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "booking-request-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "booking-request-worker",
+                "image": "REGISTRY/staynest-booking:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.worker"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "messaging-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "messaging-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "messaging-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "messaging-worker",
+                "image": "REGISTRY/staynest-messaging:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.kafka.worker"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "property-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "property-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "property-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "property-worker",
+                "image": "REGISTRY/staynest-property:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.workers"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "user-worker",
+        "namespace": "staynest"
+      },
+      "spec": {
+        "replicas": 1,
+        "strategy": {
+          "type": "Recreate"
+        },
+        "selector": {
+          "matchLabels": {
+            "app": "user-worker"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "user-worker",
+              "staynest-group": "app"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "nodeSelector": {
+              "kubernetes.io/arch": "amd64"
+            },
+            "containers": [
+              {
+                "name": "user-worker",
+                "image": "REGISTRY/staynest-user:RELEASE_TAG",
+                "resources": {
+                  "requests": {
+                    "cpu": "60m",
+                    "memory": "144Mi"
+                  },
+                  "limits": {
+                    "memory": "448Mi",
+                    "cpu": "350m"
+                  }
+                },
+                "command": [
+                  "python",
+                  "-m",
+                  "app.workers"
+                ],
+                "envFrom": [
+                  {
+                    "configMapRef": {
+                      "name": "staynest-app"
+                    }
+                  },
+                  {
+                    "secretRef": {
+                      "name": "app-secrets"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

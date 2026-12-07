@@ -51,7 +51,7 @@ def update_price(client, pid, version, price):
 
 # ---------- a read racing a write ----------
 
-def test_detail_read_racing_update_does_not_recache_old_price(client, make_property, redis_fake, hosts, monkeypatch):
+def test_detail_read_racing_update_does_not_recache_old_price(client, make_property, redis_fake, monkeypatch):
     pid = make_property(nightly_price="189.00")
     original = prop_svc.repo.get_property
 
@@ -63,7 +63,7 @@ def test_detail_read_racing_update_does_not_recache_old_price(client, make_prope
 
     monkeypatch.setattr(prop_svc.repo, "get_property", slow_read)
     with session_factory()() as db:
-        prop_svc.load_shared_detail(db, PropertyCache(redis_fake), hosts, pid)
+        prop_svc.load_shared_detail(db, PropertyCache(redis_fake), pid)
     monkeypatch.setattr(prop_svc.repo, "get_property", original)
     assert f"property:{pid}" not in redis_fake.store          # the conditional write was refused
     status, data = get(client, pid)
